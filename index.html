@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>مسار التوصيل</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="map"></div>
+
+  <div id="topbar">
+    <div id="stockMini" data-act="goStock" role="button" tabindex="0">
+      <div class="mini-row"><span id="miniText">🚚 —</span></div>
+      <div class="bar"><i id="miniBar" style="width:0%"></i></div>
+    </div>
+    <button class="icon-btn" id="btnSearch" aria-label="بحث">🔍</button>
+  </div>
+
+  <div id="searchBox" class="hidden">
+    <input id="searchInput" type="search" placeholder="ابحث عن محل بالاسم أو العنوان…" autocomplete="off">
+    <div id="searchResults"></div>
+  </div>
+
+  <div id="fabs">
+    <button class="fab" id="fabFollow" aria-label="تتبّع موقعي">🧭</button>
+    <button class="fab" id="fab3d" aria-label="3D">3D</button>
+    <button class="fab" id="fabLayers" aria-label="نوع الخريطة">🛰️</button>
+    <button class="fab" id="fabLocate" aria-label="موقعي">🎯</button>
+  </div>
+
+  <div id="arrivalBanner" class="hidden"></div>
+
+  <div id="crosshair" class="hidden">📍</div>
+  <div id="pickBar" class="hidden">
+    <div id="pickHint">حرّك الخريطة ليكون الدبوس على باب المحل</div>
+    <div class="row-btns">
+      <button class="btn" data-pick="gps">📡 موقعي الحالي</button>
+      <button class="btn primary" data-pick="ok">✅ تأكيد هنا</button>
+      <button class="btn" data-pick="cancel">✖</button>
+    </div>
+  </div>
+
+  <section id="sheet" class="sheet">
+    <div id="sheetHandle" class="handle"><i></i></div>
+    <div id="peek"></div>
+    <nav id="tabs">
+      <button data-tab="shops"><b>🏪</b><span>المحلات</span></button>
+      <button data-tab="stock"><b>📦</b><span>الشاحنة</span></button>
+      <button data-tab="route"><b>🧭</b><span>المسار</span></button>
+      <button data-tab="report"><b>📊</b><span>التقرير</span></button>
+    </nav>
+    <div id="sheetBody"></div>
+  </section>
+
+  <div id="replayBar" class="hidden">
+    <div id="rpEvent"></div>
+    <div class="rp-row">
+      <button class="btn primary" id="rpPlay">▶</button>
+      <input id="rpSlider" type="range" min="0" max="1000" value="0">
+      <span id="rpTime">--:--</span>
+    </div>
+    <div class="rp-row">
+      <select id="rpSpeed">
+        <option value="30">×30</option>
+        <option value="60" selected>×60</option>
+        <option value="120">×120</option>
+        <option value="300">×300</option>
+      </select>
+      <span class="grow" id="rpTitle">إعادة تشغيل اليوم (4D)</span>
+      <button class="btn" id="rpClose">إغلاق</button>
+    </div>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <div id="fatal" class="hidden">
+    <b>⚠️ تعذّر تحميل مكتبة الخريطة</b>
+    <p>افتح التطبيق مرة واحدة مع الإنترنت ليتم حفظ المكتبة. بقية الميزات (المحلات، الشاحنة، التقرير) تعمل بدون خريطة.</p>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="util.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

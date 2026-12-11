@@ -1,12 +1,23 @@
 name: build-apk
 
-# يُشغَّل يدوياً فقط (من apk.sh أو من تبويب Actions في GitHub)
+# يُشغَّل يدويًا فقط (من apk.sh أو من تبويب Actions في GitHub)
 on:
   workflow_dispatch:
+    inputs:
+      app:
+        description: "owner = نسخة المالك (مركز القيادة)، v1 = التطبيق القديم"
+        required: true
+        default: owner
+        type: choice
+        options:
+          - owner
+          - v1
 
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      APP: ${{ inputs.app || 'owner' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -21,18 +32,63 @@ jobs:
 
       - name: Prepare web files
         run: |
-          mkdir -p www
-          cp index.html style.css app.js util.js sw.js manifest.webmanifest www/
-          cp -r icons www/icons
+          rm -rf www && mkdir -p www
+          if [ "$APP" = "owner" ]; then
+            cp -r owner/. www/
+            rm -f www/README.md www/fetch-boundaries.sh www/package.json
+            echo "APP_ID=com.djilox.dist.owner" >> "$GITHUB_ENV"
+            echo "APP_NAME=مركز القيادة" >> "$GITHUB_ENV"
+          else
+            cp index.html style.css app.js util.js sw.js manifest.webmanifest www/
+            cp -r icons www/icons
+            echo "APP_ID=com.djilox.deliverygps" >> "$GITHUB_ENV"
+            echo "APP_NAME=مسار التوصيل" >> "$GITHUB_ENV"
+          fi
+
+      - name: Bundle map library and boundaries for offline start (owner only, best effort)
+        if: env.APP == 'owner'
+        run: |
+          mkdir -p www/vendor www/data
+          mkdir -p "$RUNNER_TEMP/v" && cd "$RUNNER_TEMP/v"
+          npm init -y >/dev/null
+          if npm install maplibre-gl@4.7.1 @mapbox/mapbox-gl-rtl-text@0.2.3 --no-audit --no-fund; then
+            cd "$GITHUB_WORKSPACE"
+            cp "$RUNNER_TEMP/v/node_modules/maplibre-gl/dist/maplibre-gl.js" "$RUNNER_TEMP/v/node_modules/maplibre-gl/dist/maplibre-gl.css" www/vendor/
+            cp "$RUNNER_TEMP/v/node_modules/@mapbox/mapbox-gl-rtl-text/mapbox-gl-rtl-text.js" www/vendor/
+            sed -i 's#https://unpkg.com/maplibre-gl@4.7.1/dist/#vendor/#g' www/index.html
+            echo "bundled maplibre locally"
+          else
+            cd "$GITHUB_WORKSPACE"
+            echo "npm install failed — the app will load maplibre from unpkg at runtime"
+          fi
+          curl -fL --retry 3 -o www/data/blida-communes.json "https://cdn.jsdelivr.net/npm/geoalgeria@2.7.0/data/geojson/commune-boundaries/9.geojson" \
+            && echo "bundled boundaries: $(wc -c < www/data/blida-communes.json) bytes" \
+            || { rm -f www/data/blida-communes.json; echo "boundaries download failed — the app will download them at first run"; }
 
       - name: Create Capacitor Android project
         run: |
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "Delivery GPS" com.djilox.deliverygps --web-dir=www
+          cat > capacitor.config.json <<EOF
+          {
+            "appId": "$APP_ID",
+            "appName": "$APP_NAME",
+            "webDir": "www",
+            "backgroundColor": "#0A0612",
+            "server": { "androidScheme": "https" }
+          }
+          EOF
           npx cap add android
-          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
-          sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">مسار التوصيل</string>#' android/app/src/main/res/values/strings.xml
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n</manifest>#' "$M"
+          R=android/app/src/main/res
+          # شريط الحالة والتنقل بلون التطبيق
+          sed -i 's#\(<style name="AppTheme.NoActionBar"[^>]*>\)#\1\n        <item name="android:statusBarColor">\#0A0612</item>\n        <item name="android:navigationBarColor">\#0A0612</item>#' "$R/values/styles.xml"
+          # لون خلفية الأيقونة
+          [ -f "$R/values/ic_launcher_background.xml" ] && sed -i 's#<color name="ic_launcher_background">[^<]*</color>#<color name="ic_launcher_background">\#0A0612</color>#' "$R/values/ic_launcher_background.xml" || true
+          # الأيقونات وشاشة البدء بلون موحد (بدل شعار Capacitor)
+          cp -r android-res/mipmap-* "$R/"
+          find "$R" -name splash.png -exec cp android-res/splash.png {} \;
           npx cap sync android
 
       - name: Build debug APK
@@ -41,7 +97,12 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
+      - name: Name the APK
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$APP-debug.apk"
+          ls -la "$APP-debug.apk"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: delivery-gps-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: app-apk
+          path: ${{ env.APP }}-debug.apk

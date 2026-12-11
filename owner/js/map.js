@@ -67,7 +67,9 @@ export function init(el, maplibre, opts = {}) {
   ml = maplibre;
   styleKind = opts.style || 'night';
   lang = opts.lang || 'ar';
-  try { ml.setRTLTextPlugin('https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.js', true); } catch (e) { /* الحروف العربية قد تظهر منفصلة */ }
+  const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const rtl = native ? new URL('vendor/mapbox-gl-rtl-text.js', location.href).href : 'https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.js';
+  try { ml.setRTLTextPlugin(rtl, true); } catch (e) { /* الحروف العربية قد تظهر منفصلة */ }
   map = new ml.Map({
     container: el, style: STYLES[styleKind](), center: opts.center || [2.83, 36.47], zoom: opts.zoom || 9.4, pitch: opts.pitch || 0, bearing: 0,
     attributionControl: false, maxPitch: 75, fadeDuration: 150, antialias: true, pitchWithRotate: true,

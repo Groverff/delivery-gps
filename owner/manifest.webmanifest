@@ -1,0 +1,18 @@
+{
+  "name": "مركز القيادة — نسخة المالك",
+  "short_name": "مركز القيادة",
+  "description": "إدارة وتتبع عمال التوزيع في ولاية البليدة",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A0612",
+  "theme_color": "#0A0612",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

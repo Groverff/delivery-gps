@@ -270,3 +270,5 @@ body.replay-on .topbar,body.replay-on .chips,body.replay-on .summary,body.replay
   .kpis.k4{grid-template-columns:repeat(4,1fr)}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* رمز ربط العامل */
+.codebox{font:700 30px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;text-align:center;padding:16px 10px;margin:8px 0;border-radius:18px;background:var(--bg2);border:1px dashed var(--pl);color:var(--pll);user-select:all}

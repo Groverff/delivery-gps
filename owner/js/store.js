@@ -12,6 +12,7 @@ const defaults = () => ({
     owner: 'المالك', currency: 'دج', mapStyle: 'night', buildings3d: true, terrain: false, fx: true, voice: false,
     sim: true, simSpeed: 1, staleMin: 10, idleMin: 15, debtLimit: 20000, mapLang: 'ar', colors: {}, hidden: {},
     extrude: false, showLabels: true, depot: null, demo: false, demoDismissed: false,
+    business: { name: '', phone: '', address: '', footer: '' }, workerPriceEdit: true,
   },
   workers: [], shops: [], products: [], vans: {}, moves: [], sales: [], payments: [], tasks: {}, live: {},
 });
@@ -27,6 +28,15 @@ const emit = (evt, arg) => (subs[evt] || []).slice().forEach((f) => { try { f(ar
 
 export const get = () => S;
 export const settings = () => S.settings;
+
+/** نقطة دخول الربط السحابي: يعدّل الحالة والمسارات ثم يحفظ ويُعلِم الواجهة */
+export function cloudBatch(fn, scope = 'cloud') {
+  const r = fn(S, T);
+  tracksDirty = true;
+  changed(scope);
+  return r;
+}
+export function emitLive(workerId) { emit('live', { workerId, fix: S.live[workerId] }); }
 
 /* ---------- حفظ وتحميل ---------- */
 export function load() {

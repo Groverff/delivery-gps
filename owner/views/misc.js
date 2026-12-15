@@ -6,6 +6,7 @@ import { state as geo, loadBoundaries, clearBoundariesCache } from '../js/geo.js
 import { workerStatus, communeName } from '../js/common.js';
 import { seedDemo } from '../js/seed.js';
 import { resetSim } from '../js/sim.js';
+import { cloudCard, bindCloud } from './cloudui.js';
 
 /* ---------- التنبيهات ---------- */
 export function openAlerts() {
@@ -56,6 +57,7 @@ export function openSettings() {
       const S = store.get(); const st = S.settings;
       const chk = (k, label, hint = '') => `<label class="chk wide ${st[k] ? 'on' : ''}"><input type="checkbox" data-set="${k}" ${st[k] ? 'checked' : ''}><span>${label}${hint ? `<small>${hint}</small>` : ''}</span></label>`;
       return `<section class="card"><h4>الحساب</h4><form class="form">${ui.field('اسمك', `<input data-text="owner" value="${esc(st.owner)}">`)}${ui.field('العملة', `<input data-text="currency" value="${esc(st.currency)}">`)}</form></section>
+      ${cloudCard()}
       <section class="card"><h4>الخريطة</h4>${ui.seg('mapStyle', [['night', 'ليلية بنفسجية'], ['osm', 'عادية'], ['sat', 'قمر صناعي']], st.mapStyle)}${ui.seg('mapLang', [['ar', 'أسماء عربية'], ['fr', 'أسماء لاتينية']], st.mapLang)}
         ${chk('buildings3d', 'مباني ثلاثية الأبعاد')}${chk('terrain', 'تضاريس (يستهلك بيانات)', 'ارتفاع الجبال — مناسب لشريعة وجبال الأطلس البليدي')}${chk('fx', 'مؤثرات المسار المتحركة')}${chk('voice', 'إرشاد صوتي عربي في الملاحة')}</section>
       <section class="card"><h4>التنبيهات</h4><form class="form"><div class="two">${ui.field('اعتبار العامل غير متصل بعد (دقيقة)', `<input type="number" data-num="staleMin" min="1" value="${st.staleMin}">`)}${ui.field('تنبيه التوقف بعد (دقيقة)', `<input type="number" data-num="idleMin" min="1" value="${st.idleMin}">`)}</div>${ui.field('حد الدين المرتفع (' + st.currency + ')', `<input type="number" data-num="debtLimit" min="0" value="${st.debtLimit}">`)}</form></section>
@@ -69,6 +71,7 @@ export function openSettings() {
       <p class="attr">© مساهمو OpenStreetMap · OpenFreeMap · OSRM · Esri</p>`;
     },
     bind(root, ctl) {
+      bindCloud(root, ctl);
       root.addEventListener('change', async (e) => {
         const t = e.target;
         if (t.dataset.set) { store.updateSettings({ [t.dataset.set]: t.checked }); t.closest('.chk').classList.toggle('on', t.checked); }

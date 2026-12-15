@@ -4,7 +4,7 @@ import { toFeatureCollection, labelPoints, wilayaBounds, state as geo } from './
 
 const GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
 const FONT = ['Noto Sans Regular'];
-const FONT_B = ['Noto Sans Bold'];
+const FONT_B = ['Noto Sans Regular']; // OpenFreeMap يوفّر هذا الخط فقط
 const EMPTY = { type: 'FeatureCollection', features: [] };
 
 let map = null;

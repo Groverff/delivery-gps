@@ -4,6 +4,7 @@ import { ic } from '../js/icons.js';
 import { esc, num, fmtDist, hhmm, dayKey, addDays, dayLabel, ago } from '../js/util.js';
 import { state as geo } from '../js/geo.js';
 import { communeName, communeColor, workerStatus, workerIndex } from '../js/common.js';
+import { workerLinkCard, onWorkerLinkClick } from './cloudui.js';
 
 const { m } = ui;
 
@@ -60,13 +61,15 @@ export function openWorker(id) {
         ${w.phone ? `<a class="btn ghost" href="tel:${esc(w.phone)}">${ic('phone')}اتصال</a>` : ''}
       </div>
       <section class="card"><h4>الحالة</h4><div class="kv"><span>آخر تحديث</span><b>${l ? hhmm(l.ts) + ' — ' + ago(l.ts) : '—'}</b></div><div class="kv"><span>السرعة</span><b>${l ? Math.round((l.speed || 0) * 3.6) + ' كم/س' : '—'}</b></div><div class="kv"><span>موجود الآن في</span><b>${l ? esc(communeNameAt(l)) : '—'}</b></div><div class="kv"><span>أول/آخر نقطة اليوم</span><b>${d.first ? hhmm(d.first) + ' ← ' + hhmm(d.last) : '—'}</b></div>${w.vehicle ? `<div class="kv"><span>المركبة</span><b>${esc(w.vehicle)}</b></div>` : ''}</section>
+      ${workerLinkCard(id)}
       <section class="card"><div class="h-row"><h4>المناطق المسندة</h4><button class="lnk" data-edit>تعديل</button></div><div class="wc-z">${w.communes.map((c) => `<span class="zc"><i class="dt" style="background:${communeColor(c)}"></i>${esc(communeName(c))}</span>`).join('') || '<span class="mut">لا مناطق</span>'}</div></section>
       <section class="card"><div class="h-row"><h4>خطة اليوم</h4><button class="lnk" data-plan>فتح الخطة</button></div>${tasks.length ? tasks.map((t, i) => { const s = store.shop(t.shopId); return `<div class="row"><span class="num">${i + 1}</span><div class="r-b"><b>${esc(s ? s.name : '؟')}</b><small>${s ? esc(communeName(s.commune)) : ''}</small></div>${ui.badge(t.status === 'done' ? 'تمت' : t.status === 'skipped' ? 'تخطّي' : 'قادمة', t.status === 'done' ? 'ok' : t.status === 'skipped' ? 'mut' : 'pur')}</div>`; }).join('') : '<p class="mut">لا توجد خطة لهذا اليوم</p>'}</section>
       <section class="card"><div class="h-row"><h4>مخزون السيارة</h4><button class="lnk" data-load>تحميل / إرجاع</button></div>${Object.keys(van).length ? Object.keys(van).map((pid) => { const p = store.product(pid); return `<div class="row"><div class="r-b"><b>${esc(p ? p.name : '؟')}</b></div><b class="qty">${num(van[pid])}</b></div>`; }).join('') : '<p class="mut">السيارة فارغة</p>'}</section>
       <section class="card"><h4>مبيعات اليوم (${sales.length})</h4>${sales.length ? sales.map((t) => { const s = store.shop(t.shopId); return `<div class="row" data-sale="${t.id}"><div class="r-b"><b>${esc(s ? s.name : '؟')}</b><small>${hhmm(t.ts)} · ${t.lines.length} أصناف${t.paid < t.total ? ' · باقي ' + m(t.total - t.paid) : ''}</small></div><b>${m(t.total)}</b></div>`; }).join('') : '<p class="mut">لا مبيعات</p>'}</section>`;
     },
     bind(root, ctl) {
-      root.addEventListener('click', (e) => {
+      root.addEventListener('click', async (e) => {
+        if (await onWorkerLinkClick(e, id, ctl)) return;
         const dn = e.target.closest('[data-d]'); if (dn) { const n = day === dayKey() && +dn.dataset.d > 0 ? 0 : +dn.dataset.d; day = addDays(day, n); ctl.refresh(); return; }
         if (e.target.closest('[data-edit]')) return workerForm(id);
         if (e.target.closest('[data-chase]')) return ui.go('chase', id);

@@ -1,9 +1,9 @@
 /* مركز القيادة — Service Worker: الواجهة تعمل بدون إنترنت بعد أول فتح، وبلاطات الخريطة تُخزَّن للمناطق التي زرتها */
-const SHELL = 'dist-owner-shell-v1';
+const SHELL = 'dist-owner-shell-v2';
 const RUNTIME = 'dist-owner-rt-v1';
 const FILES = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
-  'js/app.js', 'js/util.js', 'js/icons.js', 'js/geo.js', 'js/route.js', 'js/store.js', 'js/seed.js', 'js/sim.js', 'js/map.js', 'js/nav.js', 'js/ui.js', 'js/common.js',
-  'views/workers.js', 'views/zones.js', 'views/shops.js', 'views/products.js', 'views/inventory.js', 'views/sales.js', 'views/reports.js', 'views/plan.js', 'views/misc.js', 'views/replay.js'];
+  'js/app.js', 'js/cloud.js', 'js/cloud-config.js', 'js/util.js', 'js/icons.js', 'js/geo.js', 'js/route.js', 'js/store.js', 'js/seed.js', 'js/sim.js', 'js/map.js', 'js/nav.js', 'js/ui.js', 'js/common.js',
+  'views/workers.js', 'views/cloudui.js', 'views/zones.js', 'views/shops.js', 'views/products.js', 'views/inventory.js', 'views/sales.js', 'views/reports.js', 'views/plan.js', 'views/misc.js', 'views/replay.js'];
 const HOSTS = ['unpkg.com', 'cdn.jsdelivr.net', 'tiles.openfreemap.org', 'server.arcgisonline.com', 'tile.openstreetmap.org', 'fonts.googleapis.com', 'fonts.gstatic.com', 's3.amazonaws.com'];
 const MAX_RT = 1200;
 

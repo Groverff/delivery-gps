@@ -4,6 +4,7 @@ import * as MV from './map.js';
 import * as nav from './nav.js';
 import * as ui from './ui.js';
 import * as sim from './sim.js';
+import * as cloud from './cloud.js';
 import { seedDemo } from './seed.js';
 import { ic } from './icons.js';
 import { state as geo, loadBoundaries, clearBoundariesCache, communeAt } from './geo.js';
@@ -326,9 +327,10 @@ async function boot() {
   loadBoundaries().then(() => onBoundaries(false));
   refreshShops(); refreshWorkers();
   sim.startSim();
+  cloud.init();
   const sp = $('#splash'); if (sp) { sp.classList.add('out'); setTimeout(() => sp.remove(), 400); }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
-  window.__dist = { store, MV, nav, ui, sim, geo, replay };
+  window.__dist = { store, MV, nav, ui, sim, geo, replay, cloud };
   window.addEventListener('pagehide', store.flush);
 }
 boot().catch((e) => { console.error(e); const s = document.getElementById('splash'); if (s) s.innerHTML = '<p style="padding:24px">حدث خطأ أثناء التشغيل: ' + esc(e.message || e) + '</p>'; });

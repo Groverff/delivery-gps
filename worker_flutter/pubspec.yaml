@@ -1,0 +1,29 @@
+name: djilox_worker
+description: مندوب مركز القيادة — تطبيق العامل
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.8.0 <4.0.0'
+
+# ملاحظة: any = أحدث نسخة متوافقة مع إصدار Flutter في خادم البناء
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: any
+  path_provider: any
+  crypto: any
+  geolocator: any
+  geolocator_android: any
+  maplibre_gl: any
+  share_plus: any
+  cross_file: any
+  url_launcher: any
+  google_fonts: any
+  permission_handler: any
+  print_bluetooth_thermal: any
+
+flutter:
+  uses-material-design: true

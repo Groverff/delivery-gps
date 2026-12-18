@@ -36,7 +36,7 @@ done
 if ! gh run watch "$RUN" --exit-status; then
   echo
   echo "❌ فشل البناء. آخر سطور السجل:"
-  gh run view "$RUN" --log-failed 2>/dev/null | tail -70 || true
+  gh run view "$RUN" --log-failed 2>/dev/null | grep -v "Unzipping" | sed -E 's/^[^\t]*\t[^\t]*\t[0-9T:.Z-]+ ?//' | tail -140 || true
   echo
   echo "انسخ السطور أعلاه وأرسلها لي لأصلح المشكلة."
   exit 1

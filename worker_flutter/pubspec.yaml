@@ -6,7 +6,8 @@ version: 1.0.0+1
 environment:
   sdk: '>=3.8.0 <4.0.0'
 
-# ملاحظة: any = أحدث نسخة متوافقة مع إصدار Flutter في خادم البناء
+# ملاحظة: الحزم الحساسة مثبّتة بحدود دنيا حتى لا يتراجع الحل بصمت إلى نسخ قديمة
+# (حدث هذا مع share_plus فاختار 4.4.0 القديمة وفشل البناء). الباقي any.
 dependencies:
   flutter:
     sdk: flutter
@@ -15,15 +16,15 @@ dependencies:
   http: any
   path_provider: any
   crypto: any
-  geolocator: any
-  geolocator_android: any
-  maplibre_gl: any
-  share_plus: any
+  geolocator: ^14.0.0
+  geolocator_android: ^5.0.0
+  maplibre_gl: ^0.28.0
+  share_plus: ^13.0.0
   cross_file: any
   url_launcher: any
   google_fonts: any
   permission_handler: any
-  print_bluetooth_thermal: any
+  print_bluetooth_thermal: ^1.2.0
 
 flutter:
   uses-material-design: true

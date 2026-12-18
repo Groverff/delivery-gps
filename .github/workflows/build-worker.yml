@@ -66,9 +66,38 @@ jobs:
           print(s)
           PY
 
-      - name: Pub get
+      - name: Pub get (with diagnostics and a safe fallback)
         working-directory: build_app
-        run: flutter pub get
+        run: |
+          set +e
+          flutter pub get
+          rc=$?
+          if [ $rc -ne 0 ]; then
+            echo "::warning::pub get failed; retrying with a win32 override (Windows-only code is never compiled for Android)"
+            printf '\ndependency_overrides:\n  win32: any\n' >> pubspec.yaml
+            flutter pub get
+            rc=$?
+          fi
+          if [ $rc -ne 0 ]; then
+            echo "=== pub get failed (see the solver message above) ==="
+            exit $rc
+          fi
+          echo "=== resolved versions ==="
+          python3 - <<'PY'
+          import re, sys
+          names = ['share_plus','maplibre_gl','geolocator','geolocator_android','permission_handler',
+                   'print_bluetooth_thermal','url_launcher','google_fonts','http','path_provider','cross_file','win32','web']
+          cur, got = None, {}
+          for line in open('pubspec.lock', encoding='utf-8'):
+              m = re.match(r'^  ([a-z0-9_]+):\s*$', line)
+              if m: cur = m.group(1); continue
+              m = re.match(r'^    version:\s*"([^"]+)"', line)
+              if m and cur: got[cur] = m.group(1)
+          for n in names: print(f'{n:26s}', got.get(n, '-'))
+          sp = got.get('share_plus', '0')
+          if int(sp.split('.')[0]) < 10:
+              print('ERROR: share_plus resolved to an old version', sp); sys.exit(1)
+          PY
 
       - name: Analyze (errors are printed; the build step decides)
         working-directory: build_app
@@ -81,7 +110,30 @@ jobs:
 
       - name: Build release APK
         working-directory: build_app
-        run: flutter build apk --release
+        run: |
+          set +e
+          flutter build apk --release 2>&1 | tee build.log
+          rc=${PIPESTATUS[0]}
+          if [ $rc -ne 0 ] && grep -q "compile against version" build.log; then
+            echo "::warning::a plugin needs a newer compileSdk; raising it to 37 and retrying"
+            python3 - <<'PY'
+          import re, glob
+          hit = False
+          for p in glob.glob('android/app/build.gradle*'):
+              s = open(p, encoding='utf-8').read()
+              n = re.sub(r'compileSdk(?:Version)?\s*=?\s*flutter\.compileSdkVersion', 'compileSdk = 37', s)
+              if n != s:
+                  open(p, 'w', encoding='utf-8').write(n); hit = True; print('patched', p)
+          if not hit: print('compileSdk line not found; showing file'); print(open(glob.glob('android/app/build.gradle*')[0], encoding='utf-8').read())
+          PY
+            flutter build apk --release 2>&1 | tee build.log
+            rc=${PIPESTATUS[0]}
+          fi
+          if [ $rc -ne 0 ]; then
+            echo "=== analyze errors (first 40) ==="
+            grep -E "^\s*error" analyze.txt | head -40 || echo "(none)"
+          fi
+          exit $rc
 
       - name: Name the APK
         run: |

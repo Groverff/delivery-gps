@@ -37,3 +37,10 @@ export function todayContext() {
   return { day, visited, planned, bal: store.balances() };
 }
 export { ago, hhmm };
+
+/** أنواع الأماكن التجارية (يطابق kind في قاعدة البيانات وتطبيق العامل) */
+export const KINDS = [
+  ['shop', 'محل / بقالة'], ['supermarket', 'سوبرماركت'], ['hyper', 'هايبرماركت'], ['mall', 'مول / مركز تجاري'],
+  ['wholesale', 'جملة / مخزن'], ['pharmacy', 'صيدلية / براباراما'], ['horeca', 'مطعم / مقهى / فندق'], ['institution', 'مؤسسة / مدرسة / إدارة'], ['other', 'أخرى'],
+];
+export const kindLabel = (k) => (KINDS.find((x) => x[0] === (k || 'shop')) || KINDS[0])[1];

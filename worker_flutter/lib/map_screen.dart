@@ -20,10 +20,12 @@ import 'package:maplibre_gl/maplibre_gl.dart'
 
 import 'ctx.dart';
 import 'haptics.dart';
+import 'kinds.dart';
 import 'io.dart';
 import 'models.dart' show Shop;
 import 'pulse.dart';
 import 'sell.dart';
+import 'shops.dart' show showShopSheet;
 import 'state.dart';
 import 'theme.dart';
 import 'tracker.dart';
@@ -202,15 +204,17 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               'case',
               <dynamic>['get', 'target'],
               10,
+              <dynamic>['==', <dynamic>['get', 'kind'], 'mall'],
+              9,
               6.5
             ],
             circleColor: <dynamic>[
               'case',
               <dynamic>['get', 'target'],
-              '#F472B6',
+              '#FFFFFF',
               <dynamic>['get', 'visited'],
               '#34D399',
-              '#8B5CF6'
+              kindColorExpr()
             ],
             circleStrokeColor: '#F3EEFF',
             circleStrokeWidth: 1.6,
@@ -322,10 +326,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       'type': 'FeatureCollection',
       'features': <dynamic>[
         for (final s in _st.shops)
-          if (s.hasLocation)
+          // محلات المول لا تُرسم (المول وحده يظهر) إلا إن كانت هي الوجهة
+          if (s.hasLocation && (s.parentId.isEmpty || _dest?.id == s.id))
             <String, dynamic>{
               'type': 'Feature',
-              'properties': <String, dynamic>{'id': s.id, 'name': s.name, 'visited': visited.contains(s.id), 'target': _dest?.id == s.id},
+              'properties': <String, dynamic>{'id': s.id, 'name': s.name, 'kind': s.kind, 'visited': visited.contains(s.id), 'target': _dest?.id == s.id},
               'geometry': <String, dynamic>{
                 'type': 'Point',
                 'coordinates': <double>[s.lng, s.lat]
@@ -805,7 +810,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     var bd = 30 * mpp;
     Shop? best;
     for (final s in _st.shops) {
-      if (!s.hasLocation) continue;
+      if (!s.hasLocation || s.parentId.isNotEmpty) continue;
       final d = hav(ll.latitude, ll.longitude, s.lat, s.lng);
       if (d < bd) {
         bd = d;
@@ -814,7 +819,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
     if (best != null) {
       Hx.light();
-      _shopSheet(best);
+      if (best.isMall) {
+        showShopSheet(context, best);
+      } else {
+        _shopSheet(best);
+      }
     }
   }
 

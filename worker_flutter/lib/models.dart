@@ -12,6 +12,9 @@ class Shop {
   final double lng;
   final Map<String, double> overrides;
   final bool mine;
+  final String kind; // shop | supermarket | hyper | mall | wholesale | pharmacy | horeca | institution | other
+  final String parentId; // معرّف المول إن كان هذا محلًّا داخل مول
+  final String unit; // الطابق / رقم المحل داخل المول
 
   const Shop({
     required this.id,
@@ -25,9 +28,14 @@ class Shop {
     required this.lng,
     this.overrides = const <String, double>{},
     this.mine = false,
+    this.kind = 'shop',
+    this.parentId = '',
+    this.unit = '',
   });
 
   bool get hasLocation => lat != 0 || lng != 0;
+  bool get isMall => kind == 'mall';
+  bool get inMall => parentId.isNotEmpty;
 
   factory Shop.fromJson(Map<String, dynamic> j) {
     final ov = <String, double>{};
@@ -49,6 +57,9 @@ class Shop {
       lng: toD(j['lng']),
       overrides: ov,
       mine: j['mine'] == true,
+      kind: toS(j['kind']).isEmpty ? 'shop' : toS(j['kind']),
+      parentId: toS(j['parentId']),
+      unit: toS(j['unit']),
     );
   }
 
@@ -64,6 +75,9 @@ class Shop {
         'lng': lng,
         'priceOverrides': overrides,
         'mine': mine,
+        'kind': kind,
+        'parentId': parentId,
+        'unit': unit,
       };
 }
 

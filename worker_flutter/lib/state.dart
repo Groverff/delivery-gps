@@ -209,8 +209,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       try {
         await api.rpc('w_upsert_shop', <String, dynamic>{'p': op['d']});
       } on ApiError catch (e) {
-        // بيانات مرفوضة نهائيًا (لا موقع / معرّف سيئ): نُسقطها كي لا تعلق المزامنة
-        if (e.message != 'no_location' && e.message != 'bad_id') rethrow;
+        if (e.message == 'bad_parent') {
+          // المول لم يعد موجودًا أو غير ظاهر لك: نحفظ المحل مستقلًّا بدل أن يضيع
+          final d = Map<String, dynamic>.from(op['d'] as Map)..remove('parentId');
+          try {
+            await api.rpc('w_upsert_shop', <String, dynamic>{'p': d});
+          } on ApiError catch (e2) {
+            if (e2.message != 'no_location' && e2.message != 'bad_id') rethrow;
+          }
+        } else if (e.message != 'no_location' && e.message != 'bad_id') {
+          // بيانات مرفوضة نهائيًا (لا موقع / معرّف سيئ) نُسقطها كي لا تعلق المزامنة؛ غير ذلك نُعيد المحاولة لاحقًا
+          rethrow;
+        }
       }
       outbox.remove(op);
       await _saveOutbox();
@@ -352,6 +362,28 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
+  /// محلات هذا المول
+  List<Shop> storesOf(String mallId) => shops.where((s) => s.parentId == mallId).toList();
+
+  /// دين المول = مجموع ديون محلاته (+ دينه هو إن وُجد)
+  double mallBalance(String mallId) {
+    var b = balanceOf(mallId);
+    for (final s in shops) {
+      if (s.parentId == mallId) b += balanceOf(s.id);
+    }
+    return b;
+  }
+
+  /// اسم المكان كما يظهر في الوصل: «المحل — داخل المول (الطابق/الرقم)»
+  String placeName(Shop? s) {
+    if (s == null) return '—';
+    if (s.parentId.isEmpty) return s.name;
+    final mall = shopById(s.parentId);
+    if (mall == null) return s.name;
+    final u = s.unit.isEmpty ? '' : ' · ${s.unit}';
+    return '${s.name} (داخل ${mall.name}$u)';
+  }
+
   Product? productById(String id) {
     for (final p in products) {
       if (p.id == id) return p;
@@ -454,10 +486,36 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return p;
   }
 
-  Shop addShop({required String name, String owner = '', String phone = '', String address = '', required double lat, required double lng}) {
-    final s = Shop(id: uid('s'), name: name, owner: owner, phone: phone, address: address, lat: lat, lng: lng, mine: true);
+  Shop addShop({
+    required String name,
+    String owner = '',
+    String phone = '',
+    String address = '',
+    required double lat,
+    required double lng,
+    String kind = 'shop',
+    String parentId = '',
+    String unit = '',
+  }) {
+    final k = kind;
+    final par = k == 'mall' ? '' : parentId;
+    final s = Shop(id: uid('s'), name: name, owner: owner, phone: phone, address: address, lat: lat, lng: lng, mine: true, kind: k, parentId: par, unit: unit);
     shops.add(s);
-    outbox.add(<String, dynamic>{'k': 'shop', 'd': <String, dynamic>{'id': s.id, 'name': name, 'owner': owner, 'phone': phone, 'address': address, 'lat': lat, 'lng': lng}});
+    outbox.add(<String, dynamic>{
+      'k': 'shop',
+      'd': <String, dynamic>{
+        'id': s.id,
+        'name': name,
+        'owner': owner,
+        'phone': phone,
+        'address': address,
+        'lat': lat,
+        'lng': lng,
+        'kind': k,
+        if (par.isNotEmpty) 'parentId': par,
+        if (unit.isNotEmpty) 'unit': unit,
+      }
+    });
     _afterWrite();
     return s;
   }

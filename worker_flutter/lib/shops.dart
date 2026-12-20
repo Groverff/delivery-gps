@@ -6,6 +6,7 @@ import 'io.dart';
 import 'kinds.dart';
 import 'map_screen.dart';
 import 'models.dart';
+import 'photo.dart';
 import 'receipt_screen.dart';
 import 'sell.dart';
 import 'state.dart';
@@ -233,13 +234,7 @@ class _ShopTile extends StatelessWidget {
                 Stack(
                   clipBehavior: Clip.none,
                   children: <Widget>[
-                    Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: k.color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-                      child: Icon(k.icon, color: k.color, size: 23),
-                    ),
+                    PhotoThumb(path: shop.photo, icon: k.icon, color: k.color, size: 44, radius: 14),
                     if (index != null)
                       PositionedDirectional(
                         top: -6,
@@ -347,13 +342,7 @@ void showShopSheet(BuildContext context, Shop shop) {
       children: <Widget>[
         Row(
           children: <Widget>[
-            Container(
-              width: 42,
-              height: 42,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: k.color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(13)),
-              child: Icon(k.icon, color: k.color, size: 22),
-            ),
+            PhotoThumb(path: shop.photo, icon: k.icon, color: k.color, size: 52, radius: 16, viewer: true, title: shop.name),
             const SizedBox(width: 12),
             Expanded(child: Text(shop.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: tx(20, w: FontWeight.w700))),
           ],

@@ -466,6 +466,18 @@ begin
 end $$;
 
 -- ---------- العامل: حالة مهمة / بدء وإنهاء الدوام / إضافة محل ----------
+-- ---------- المالك: أرصدة كل العملاء (رصيد افتتاحي + مبيعات − مدفوعات) ----------
+create or replace function public.o_balances() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_owner() then raise exception 'forbidden'; end if;
+  return coalesce((select jsonb_object_agg(s.id, round(
+      coalesce((s.data ->> 'opening')::numeric, 0)
+      + coalesce((select sum(x.total - x.paid) from public.sales x where x.shop_id = s.id and not x.deleted), 0)
+      - coalesce((select sum(p.amount) from public.payments p where p.shop_id = s.id and not p.deleted), 0), 2))
+    from public.shops s where not s.deleted), '{}'::jsonb);
+end $$;
+
 create or replace function public.w_set_task(p_day text, p_task text, p_status text) returns void
 language plpgsql security definer set search_path = public as $$
 declare w public.workers := public.cur_worker();
@@ -536,7 +548,7 @@ begin
   foreach f in array array[
     'new_code()', 'touch()', 'is_owner()', 'claim_owner()', 'rotate_worker_code(text)', 'claim_worker(text)',
     'cur_worker()', 'alg_day(bigint)', 'van_of(text)', 'strip_cost(jsonb)', 'w_bootstrap()', 'w_push_sales(jsonb)',
-    'w_push_payments(jsonb)', 'w_push_fixes(jsonb)', 'w_set_task(text,text,text)', 'w_shift(boolean,bigint)', 'w_upsert_shop(jsonb)', 'o_tracks(text,jsonb)'
+    'w_push_payments(jsonb)', 'w_push_fixes(jsonb)', 'w_set_task(text,text,text)', 'w_shift(boolean,bigint)', 'w_upsert_shop(jsonb)', 'o_tracks(text,jsonb)', 'o_balances()'
   ] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
   end loop;
@@ -547,6 +559,7 @@ grant execute on function public.is_owner() to authenticated;
 grant execute on function public.claim_owner() to authenticated;
 grant execute on function public.rotate_worker_code(text) to authenticated;
 grant execute on function public.o_tracks(text, jsonb) to authenticated;
+grant execute on function public.o_balances() to authenticated;
 grant execute on function public.claim_worker(text) to authenticated;
 grant execute on function public.w_bootstrap() to authenticated;
 grant execute on function public.w_push_sales(jsonb) to authenticated;
@@ -555,3 +568,17 @@ grant execute on function public.w_push_fixes(jsonb) to authenticated;
 grant execute on function public.w_set_task(text, text, text) to authenticated;
 grant execute on function public.w_shift(boolean, bigint) to authenticated;
 grant execute on function public.w_upsert_shop(jsonb) to authenticated;
+
+-- ---------- الصور (ترحيل 004) ----------
+-- القراءة: عامة بالرابط (أسماء الملفات عشوائية لا يمكن تخمينها) ليظهر المنتج للعامل وللزبون بسهولة.
+-- الكتابة والحذف: المالك فقط. الحد الأقصى 2 ميغابايت، صور فقط.
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('photos', 'photos', true, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+  set public = true, file_size_limit = 2097152, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
+
+drop policy if exists photos_owner_write on storage.objects;
+create policy photos_owner_write on storage.objects for all to authenticated
+  using (bucket_id = 'photos' and public.is_owner())
+  with check (bucket_id = 'photos' and public.is_owner());

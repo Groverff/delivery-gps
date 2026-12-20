@@ -1,0 +1,485 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/widgets.dart';
+
+import 'api.dart';
+import 'communes.dart';
+import 'ctx.dart' show errText;
+import 'disk.dart';
+import 'omodels.dart';
+import 'owner_api.dart';
+import 'util.dart';
+
+/// حالة تطبيق المالك. تُحمَّل أولًا من ذاكرة الهاتف (يعمل دون إنترنت للقراءة)، ثم تُحدَّث من السحابة.
+class AppState extends ChangeNotifier with WidgetsBindingObserver {
+  final Disk disk = Disk();
+  final Communes communes = Communes();
+  late OwnerApi api;
+
+  bool ready = false;
+  bool signedIn = false;
+  bool syncing = false;
+  bool online = true;
+  bool balancesMissing = false;
+  String? lastError;
+  DateTime? lastSync;
+  String email = '';
+  String _uid = '';
+
+  List<OWorker> workers = <OWorker>[];
+  List<OShop> shops = <OShop>[];
+  List<OProduct> products = <OProduct>[];
+  List<OSale> sales = <OSale>[];
+  List<OPay> pays = <OPay>[];
+  Map<String, OLive> live = <String, OLive>{};
+  Map<String, double> balances = <String, double>{};
+  Map<String, dynamic> settings = <String, dynamic>{};
+
+  final Map<String, Map<String, Map<String, dynamic>>> _rows = <String, Map<String, Map<String, dynamic>>>{
+    'workers': <String, Map<String, dynamic>>{},
+    'shops': <String, Map<String, dynamic>>{},
+    'products': <String, Map<String, dynamic>>{},
+  };
+  Map<String, String> _cursor = <String, String>{};
+  List<Map<String, dynamic>> _saleRows = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _payRows = <Map<String, dynamic>>[];
+  Set<String> _knownSales = <String>{};
+  bool _firstActivity = true;
+
+  /// يزيد عند وصول عملية بيع جديدة — لتحريك نبضة الواجهة
+  final ValueNotifier<int> pulseKick = ValueNotifier<int>(0);
+
+  Timer? _timer;
+  int _liveBusy = 0;
+
+  // ───────── تشغيل ─────────
+  Future<void> init() async {
+    await disk.init();
+    final p = await disk.read('oprefs');
+    if (p is Map) {
+      email = toS(p['email']);
+      _uid = toS(p['uid']);
+    }
+    Session? s;
+    final sj = await disk.read('osession');
+    if (sj is Map) s = Session.fromJson(Map<String, dynamic>.from(sj));
+    api = OwnerApi(
+      session: s,
+      onSession: (x) async {
+        if (x == null) {
+          await disk.delete('osession');
+        } else {
+          await disk.write('osession', x.toJson());
+        }
+      },
+    );
+    signedIn = s != null;
+    if (signedIn) {
+      final c = await disk.read('ocache');
+      if (c is Map) _applyCache(Map<String, dynamic>.from(c));
+      _rebuild();
+    }
+    WidgetsBinding.instance.addObserver(this);
+    ready = true;
+    notifyListeners();
+    unawaited(communes.load(disk).then((_) => notifyListeners()));
+    _timer = Timer.periodic(const Duration(seconds: 8), (_) => _tick());
+    if (signedIn) unawaited(sync());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  bool _fg = true;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    _fg = s == AppLifecycleState.resumed;
+    if (_fg && signedIn) unawaited(sync());
+  }
+
+  int _n = 0;
+  void _tick() {
+    if (!_fg || !signedIn) return;
+    _n++;
+    if (_n % 4 == 0) {
+      unawaited(sync()); // كل ~32 ثانية مزامنة كاملة
+    } else {
+      unawaited(_pullLiveOnly()); // وإلا تحديث مواقع العمال فقط
+    }
+  }
+
+  // ───────── الدخول والخروج ─────────
+  Future<void> signIn(String mail, String pass, {bool create = false}) async {
+    final e = mail.trim().toLowerCase();
+    if (create) {
+      final ok = await api.signUp(e, pass);
+      if (!ok) throw ApiError('confirm_email');
+    } else {
+      await api.signIn(e, pass);
+    }
+    try {
+      await api.rpc('claim_owner');
+    } catch (_) {
+      await api.signOut();
+      rethrow;
+    }
+    final uid = api.session?.userId ?? '';
+    if (_uid.isNotEmpty && uid.isNotEmpty && uid != _uid) _wipe();
+    _uid = uid;
+    email = e;
+    signedIn = true;
+    await disk.write('oprefs', <String, dynamic>{'email': email, 'uid': _uid});
+    notifyListeners();
+    unawaited(sync());
+  }
+
+  Future<void> signOut() async {
+    await api.signOut();
+    signedIn = false;
+    _wipe();
+    await disk.delete('ocache');
+    notifyListeners();
+  }
+
+  void _wipe() {
+    for (final m in _rows.values) {
+      m.clear();
+    }
+    _cursor = <String, String>{};
+    _saleRows = <Map<String, dynamic>>[];
+    _payRows = <Map<String, dynamic>>[];
+    live = <String, OLive>{};
+    balances = <String, double>{};
+    settings = <String, dynamic>{};
+    _firstActivity = true;
+    _knownSales = <String>{};
+    _rebuild();
+  }
+
+  // ───────── الذاكرة المحلية ─────────
+  void _applyCache(Map<String, dynamic> c) {
+    for (final t in _rows.keys) {
+      final l = c[t];
+      if (l is List) {
+        for (final r in l) {
+          if (r is Map) _rows[t]![toS(r['id'])] = Map<String, dynamic>.from(r);
+        }
+      }
+    }
+    final cu = c['cursor'];
+    if (cu is Map) _cursor = cu.map((k, v) => MapEntry(k.toString(), v.toString()));
+    _saleRows = _listOf(c['sales']);
+    _payRows = _listOf(c['pays']);
+    _knownSales = _saleRows.map((e) => toS(e['id'])).toSet();
+    final lv = c['live'];
+    if (lv is List) {
+      for (final r in lv) {
+        if (r is Map) {
+          final o = OLive.fromRow(Map<String, dynamic>.from(r));
+          if (o != null) live[o.workerId] = o;
+        }
+      }
+    }
+    final b = c['balances'];
+    if (b is Map) balances = b.map((k, v) => MapEntry(k.toString(), toD(v)));
+    final st = c['settings'];
+    if (st is Map) settings = Map<String, dynamic>.from(st);
+    final ts = toS(c['lastSync']);
+    if (ts.isNotEmpty) lastSync = DateTime.tryParse(ts);
+  }
+
+  List<Map<String, dynamic>> _listOf(dynamic v) => v is List ? v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
+
+  Future<void> _saveCache() async {
+    final liveRows = <Map<String, dynamic>>[];
+    live.forEach((k, v) => liveRows.add(<String, dynamic>{
+          'worker_id': k,
+          'ts': v.ts,
+          'data': <String, dynamic>{'lat': v.lat, 'lng': v.lng, 'speed': v.speed, 'heading': v.heading, 'shift': v.shift, 'ts': v.ts},
+        }));
+    await disk.write('ocache', <String, dynamic>{
+      for (final t in _rows.keys) t: _rows[t]!.values.toList(),
+      'cursor': _cursor,
+      'sales': _saleRows,
+      'pays': _payRows,
+      'live': liveRows,
+      'balances': balances,
+      'settings': settings,
+      'lastSync': DateTime.now().toIso8601String(),
+    });
+  }
+
+  void _rebuild() {
+    workers = _rows['workers']!.values.map(OWorker.fromRow).toList()..sort((a, b) => a.name.compareTo(b.name));
+    shops = _rows['shops']!.values.map(OShop.fromRow).toList()..sort((a, b) => a.name.compareTo(b.name));
+    products = _rows['products']!.values.map(OProduct.fromRow).toList()..sort((a, b) => a.name.compareTo(b.name));
+    sales = _saleRows.map(OSale.fromRow).toList()..sort((a, b) => b.ts.compareTo(a.ts));
+    pays = _payRows.map(OPay.fromRow).toList()..sort((a, b) => b.ts.compareTo(a.ts));
+  }
+
+  // ───────── المزامنة ─────────
+  Future<void> sync() async {
+    if (syncing || !signedIn) return;
+    syncing = true;
+    notifyListeners();
+    try {
+      await _pullTable('workers');
+      await _pullTable('products');
+      await _pullTable('shops');
+      await _pullActivity();
+      await _pullLive();
+      await _pullBalances();
+      await _pullSettings();
+      online = true;
+      lastError = null;
+      lastSync = DateTime.now();
+      _rebuild();
+      await _saveCache();
+    } on OfflineError {
+      online = false;
+    } on ApiError catch (e) {
+      lastError = errText(e);
+      if (e.message == 'session_lost') {
+        signedIn = false;
+      }
+    } catch (_) {
+      lastError = 'خطأ غير متوقع';
+    } finally {
+      syncing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _pullTable(String t) async {
+    final rows = _rows[t]!;
+    final cur = _cursor[t];
+    var since = '';
+    if (cur != null) {
+      final d = DateTime.tryParse(cur);
+      if (d != null) since = d.subtract(const Duration(seconds: 3)).toUtc().toIso8601String();
+    }
+    DateTime? maxU = cur == null ? null : DateTime.tryParse(cur);
+    var offset = 0;
+    while (true) {
+      final q = StringBuffer('select=*&order=updated_at.asc&limit=1000&offset=$offset');
+      if (since.isNotEmpty) q.write('&updated_at=gt.${Uri.encodeQueryComponent(since)}');
+      final got = await api.select(t, q.toString());
+      for (final r in got) {
+        final id = toS(r['id']);
+        if (id.isEmpty) continue;
+        if (r['deleted'] == true) {
+          rows.remove(id);
+        } else {
+          rows[id] = r;
+        }
+        final u = DateTime.tryParse(toS(r['updated_at']));
+        if (u != null && (maxU == null || u.isAfter(maxU))) maxU = u;
+      }
+      if (got.length < 1000) break;
+      offset += 1000;
+    }
+    if (maxU != null) _cursor[t] = maxU.toUtc().toIso8601String();
+  }
+
+  Future<void> _pullActivity() async {
+    final from = dayStartMs(addDays(todayKey(), -1));
+    final s = await api.select('sales', 'select=id,ts,worker_id,shop_id,total,paid,data&deleted=eq.false&ts=gte.$from&order=ts.desc&limit=3000');
+    final p = await api.select('payments', 'select=id,ts,worker_id,shop_id,amount,data&deleted=eq.false&ts=gte.$from&order=ts.desc&limit=3000');
+    final ids = s.map((e) => toS(e['id'])).toSet();
+    if (!_firstActivity) {
+      final fresh = ids.difference(_knownSales);
+      if (fresh.isNotEmpty) pulseKick.value++;
+    }
+    _firstActivity = false;
+    _knownSales = ids;
+    _saleRows = s;
+    _payRows = p;
+  }
+
+  Future<void> _pullLive() async {
+    final rows = await api.select('live', 'select=*');
+    final m = <String, OLive>{};
+    for (final r in rows) {
+      final o = OLive.fromRow(r);
+      if (o != null) m[o.workerId] = o;
+    }
+    live = m;
+  }
+
+  Future<void> _pullLiveOnly() async {
+    if (syncing || _liveBusy > 0) return;
+    _liveBusy++;
+    try {
+      await _pullLive();
+      online = true;
+      notifyListeners();
+    } catch (_) {
+      // المزامنة الكاملة التالية ستعيد المحاولة
+    } finally {
+      _liveBusy--;
+    }
+  }
+
+  Future<void> _pullBalances() async {
+    try {
+      final d = await api.rpc('o_balances');
+      if (d is Map) {
+        balances = d.map((k, v) => MapEntry(k.toString(), toD(v)));
+        balancesMissing = false;
+      }
+    } on ApiError catch (e) {
+      final l = e.message.toLowerCase();
+      if (l.contains('o_balances') || l.contains('could not find') || l.contains('schema cache')) {
+        balancesMissing = true;
+      } else {
+        rethrow;
+      }
+    }
+  }
+
+  Future<void> _pullSettings() async {
+    final rows = await api.select('settings', 'select=*&k=eq.shared');
+    if (rows.isNotEmpty && rows.first['v'] is Map) settings = Map<String, dynamic>.from(rows.first['v'] as Map);
+  }
+
+  // ───────── الحفظ (يتطلب إنترنت) ─────────
+  Future<void> _after() async {
+    // ننتظر أي مزامنة جارية ثم نحدّث ليظهر ما حُفظ
+    var guard = 0;
+    while (syncing && guard < 100) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      guard++;
+    }
+    await sync();
+  }
+
+  Future<void> saveWorker(OWorker w) async {
+    await api.upsert('workers', <Map<String, dynamic>>[w.toRow()]);
+    await _after();
+  }
+
+  Future<void> deleteWorker(String id) async {
+    await api.patch('workers', 'id=eq.${Uri.encodeQueryComponent(id)}', <String, dynamic>{'deleted': true});
+    await _after();
+  }
+
+  Future<String> rotateCode(String id) async {
+    final c = await api.rpc('rotate_worker_code', <String, dynamic>{'p_id': id});
+    await _after();
+    return toS(c);
+  }
+
+  Future<void> saveShop(OShop s) async {
+    await api.upsert('shops', <Map<String, dynamic>>[s.toRow()]);
+    await _after();
+  }
+
+  Future<void> deleteShop(String id) async {
+    await api.patch('shops', 'id=eq.${Uri.encodeQueryComponent(id)}', <String, dynamic>{'deleted': true});
+    await _after();
+  }
+
+  Future<void> saveProduct(OProduct p) async {
+    await api.upsert('products', <Map<String, dynamic>>[p.toRow()]);
+    await _after();
+  }
+
+  Future<void> deleteProduct(String id) async {
+    await api.patch('products', 'id=eq.${Uri.encodeQueryComponent(id)}', <String, dynamic>{'deleted': true});
+    await _after();
+  }
+
+  Future<void> saveSettings(Map<String, dynamic> v) async {
+    await api.upsert('settings', <Map<String, dynamic>>[
+      <String, dynamic>{'k': 'shared', 'v': v},
+    ], onConflict: 'k');
+    settings = v;
+    notifyListeners();
+  }
+
+  /// يرفع الصورة ويعيد مسارها الجديد. الاسم يتغيّر في كل مرة فلا تعلق صورة قديمة في الذاكرة المؤقتة.
+  Future<String> uploadPhoto(String folder, String id, Uint8List bytes) async {
+    final path = '$folder/$id-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}.jpg';
+    await api.uploadPhoto(path, bytes);
+    return path;
+  }
+
+  Future<void> removePhoto(String path) => api.deletePhoto(path);
+
+  // ───────── استعلامات مشتقة ─────────
+  OWorker? workerById(String id) {
+    for (final w in workers) {
+      if (w.id == id) return w;
+    }
+    return null;
+  }
+
+  OShop? shopById(String id) {
+    for (final s in shops) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  OProduct? productById(String id) {
+    for (final p in products) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  List<OShop> storesOf(String mallId) => shops.where((s) => s.parentId == mallId).toList();
+
+  double balanceOf(String shopId) => balances[shopId] ?? 0;
+
+  /// دين المول = دينه + ديون محلاته
+  double mallBalance(String mallId) {
+    var t = balanceOf(mallId);
+    for (final s in storesOf(mallId)) {
+      t += balanceOf(s.id);
+    }
+    return t;
+  }
+
+  String placeName(OShop s) {
+    if (s.parentId.isEmpty) return s.name;
+    final m = shopById(s.parentId);
+    return m == null ? s.name : '${s.name} • ${m.name}';
+  }
+
+  String get currency => toS(settings['currency']).isEmpty ? 'دج' : toS(settings['currency']);
+
+  OLive? liveOf(String workerId) => live[workerId];
+  WStatus statusOf(OWorker w) => statusOfLive(live[w.id]);
+
+  int get _todayStart => dayStartMs(todayKey());
+  List<OSale> get salesToday => sales.where((s) => s.ts >= _todayStart).toList();
+  List<OSale> get salesYesterday => sales.where((s) => s.ts < _todayStart).toList();
+  List<OPay> get paysToday => pays.where((p) => p.ts >= _todayStart).toList();
+
+  double get totalToday => salesToday.fold<double>(0, (a, s) => a + s.total);
+  double get totalYesterday => salesYesterday.fold<double>(0, (a, s) => a + s.total);
+  double get collectedToday => salesToday.fold<double>(0, (a, s) => a + s.paid) + paysToday.fold<double>(0, (a, p) => a + p.amount);
+  double get totalDebts => balances.values.fold<double>(0, (a, b) => b > 0 ? a + b : a);
+  int get debtors => balances.values.where((b) => b > 0).length;
+
+  double workerTotalToday(String workerId) => salesToday.where((s) => s.workerId == workerId).fold<double>(0, (a, s) => a + s.total);
+  int workerCountToday(String workerId) => salesToday.where((s) => s.workerId == workerId).length;
+
+  int get activeWorkers => workers.where((w) {
+        final k = statusOf(w).kind;
+        return k == 'moving' || k == 'live' || k == 'late';
+      }).length;
+
+  /// نبضات الشريط: كل عملية بيع في آخر ساعة
+  List<DateTime> recentEvents() {
+    final cut = DateTime.now().millisecondsSinceEpoch - 3600000;
+    return sales.where((s) => s.ts > cut).map((s) => s.time).toList();
+  }
+}

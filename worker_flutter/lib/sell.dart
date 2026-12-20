@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'ctx.dart';
 import 'haptics.dart';
 import 'models.dart';
+import 'photo.dart';
 import 'receipt_screen.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -253,6 +254,17 @@ class _SellScreenState extends State<SellScreen> {
         tint: q > 0 ? C.violet : null,
         child: Row(
           children: <Widget>[
+            PhotoThumb(
+              path: p.photo,
+              icon: Icons.inventory_2_rounded,
+              color: C.violetL,
+              size: 52,
+              radius: 16,
+              viewer: true,
+              title: p.name,
+              shareText: '${p.name}${p.company.isEmpty ? '' : ' - ${p.company}'}',
+            ),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -15,6 +15,7 @@ class Shop {
   final String kind; // shop | supermarket | hyper | mall | wholesale | pharmacy | horeca | institution | other
   final String parentId; // معرّف المول إن كان هذا محلًّا داخل مول
   final String unit; // الطابق / رقم المحل داخل المول
+  final String photo; // مسار صورة المحل في مخزن الصور
 
   const Shop({
     required this.id,
@@ -31,6 +32,7 @@ class Shop {
     this.kind = 'shop',
     this.parentId = '',
     this.unit = '',
+    this.photo = '',
   });
 
   bool get hasLocation => lat != 0 || lng != 0;
@@ -60,6 +62,7 @@ class Shop {
       kind: toS(j['kind']).isEmpty ? 'shop' : toS(j['kind']),
       parentId: toS(j['parentId']),
       unit: toS(j['unit']),
+      photo: toS(j['photo']),
     );
   }
 
@@ -78,6 +81,7 @@ class Shop {
         'kind': kind,
         'parentId': parentId,
         'unit': unit,
+        'photo': photo,
       };
 }
 
@@ -88,8 +92,9 @@ class Product {
   final String company;
   final String cat;
   final double price;
+  final String photo; // مسار صورة المنتج في مخزن الصور
 
-  const Product({required this.id, required this.name, this.unit = '', this.company = '', this.cat = '', this.price = 0});
+  const Product({required this.id, required this.name, this.unit = '', this.company = '', this.cat = '', this.price = 0, this.photo = ''});
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
         id: toS(j['id']),
@@ -98,9 +103,10 @@ class Product {
         company: toS(j['company']),
         cat: toS(j['cat']),
         price: toD(j['price']),
+        photo: toS(j['photo']),
       );
 
-  Map<String, dynamic> toJson() => <String, dynamic>{'id': id, 'name': name, 'unit': unit, 'company': company, 'cat': cat, 'price': price};
+  Map<String, dynamic> toJson() => <String, dynamic>{'id': id, 'name': name, 'unit': unit, 'company': company, 'cat': cat, 'price': price, 'photo': photo};
 }
 
 class Line {

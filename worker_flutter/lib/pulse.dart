@@ -170,8 +170,9 @@ class _PulseStripState extends State<PulseStrip> with TickerProviderStateMixin {
 
 /// شاشة البداية: يُرسم خط نبض بعدد نبضات = عدد توصيلات اليوم.
 class SplashPulse extends StatefulWidget {
-  const SplashPulse({super.key, required this.count, required this.onDone});
+  const SplashPulse({super.key, required this.count, required this.onDone, this.title = 'نبض التوزيع'});
   final int count;
+  final String title;
   final VoidCallback onDone;
 
   @override
@@ -217,7 +218,7 @@ class _SplashPulseState extends State<SplashPulse> with SingleTickerProviderStat
                 const SizedBox(height: 18),
                 Opacity(
                   opacity: math.min(1.0, p * 1.6),
-                  child: Text('مركز القيادة', style: tx(26, w: FontWeight.w700)),
+                  child: Text(widget.title, style: tx(26, w: FontWeight.w700)),
                 ),
                 const SizedBox(height: 6),
                 Opacity(

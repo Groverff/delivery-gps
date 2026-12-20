@@ -1,0 +1,143 @@
+name: build-owner-app
+
+# بناء تطبيق المالك الأصلي «مركز القيادة» (Flutter) — يُشغَّل يدويًا من apk.sh أو من تبويب Actions
+on:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Create Android project and overlay the app
+        run: |
+          flutter create --platforms=android --org com.djilox --project-name djilox_owner build_app
+          rm -rf build_app/lib build_app/test
+          mkdir build_app/lib
+          # الملفات المشتركة مع تطبيق العامل (الهوية والأدوات والإعداد)
+          for f in theme widgets pulse haptics util kinds disk api config photo; do
+            cp "worker_flutter/lib/$f.dart" "build_app/lib/$f.dart"
+          done
+          cp owner_flutter/lib/*.dart build_app/lib/
+          cp owner_flutter/pubspec.yaml owner_flutter/analysis_options.yaml build_app/
+          # الأيقونات (إن وُجدت)
+          if [ -d android-res ]; then cp -r android-res/mipmap-* build_app/android/app/src/main/res/ 2>/dev/null || true; fi
+
+      - name: Patch Android manifest and label
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'build_app/android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          perms = '''
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.VIBRATE"/>
+          '''
+          intents = '''
+                  <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
+                  <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="tel"/></intent>
+                  <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="geo"/></intent>
+                  <intent><action android:name="android.intent.action.SEND"/><data android:mimeType="*/*"/></intent>
+                  <intent><action android:name="android.media.action.IMAGE_CAPTURE"/></intent>
+          '''
+          s = s.replace('<application', perms + '\n    <application', 1)
+          if '<queries>' in s:
+              s = s.replace('<queries>', '<queries>' + intents, 1)
+          else:
+              s = s.replace('</manifest>', '    <queries>' + intents + '    </queries>\n</manifest>', 1)
+          s = re.sub(r'android:label="[^"]*"', 'android:label="مركز القيادة"', s, count=1)
+          open(p, 'w', encoding='utf-8').write(s)
+          print(s)
+          PY
+
+      - name: Pub get (with diagnostics and a safe fallback)
+        working-directory: build_app
+        run: |
+          set +e
+          flutter pub get
+          rc=$?
+          if [ $rc -ne 0 ]; then
+            echo "::warning::pub get failed; retrying with a win32 override (Windows-only code is never compiled for Android)"
+            printf '\ndependency_overrides:\n  win32: any\n' >> pubspec.yaml
+            flutter pub get
+            rc=$?
+          fi
+          if [ $rc -ne 0 ]; then
+            echo "=== pub get failed (see the solver message above) ==="
+            exit $rc
+          fi
+          echo "=== resolved versions ==="
+          python3 - <<'PY'
+          import re, sys
+          names = ['share_plus','maplibre_gl','image_picker','url_launcher','google_fonts','http','path_provider','cross_file','win32','web']
+          cur, got = None, {}
+          for line in open('pubspec.lock', encoding='utf-8'):
+              m = re.match(r'^  ([a-z0-9_]+):\s*$', line)
+              if m: cur = m.group(1); continue
+              m = re.match(r'^    version:\s*"([^"]+)"', line)
+              if m and cur: got[cur] = m.group(1)
+          for n in names: print(f'{n:26s}', got.get(n, '-'))
+          sp = got.get('share_plus', '0')
+          if int(sp.split('.')[0]) < 10:
+              print('ERROR: share_plus resolved to an old version', sp); sys.exit(1)
+          PY
+
+      - name: Analyze (errors are printed; the build step decides)
+        working-directory: build_app
+        run: |
+          flutter analyze --no-pub > analyze.txt 2>&1 || true
+          echo "=== ERRORS ==="
+          grep -E "^\s*error" analyze.txt || echo "(no errors)"
+          echo "=== WARNINGS (first 40) ==="
+          grep -E "^\s*warning" analyze.txt | head -40 || true
+
+      - name: Build release APK
+        working-directory: build_app
+        run: |
+          set +e
+          flutter build apk --release 2>&1 | tee build.log
+          rc=${PIPESTATUS[0]}
+          if [ $rc -ne 0 ] && grep -q "compile against version" build.log; then
+            echo "::warning::a plugin needs a newer compileSdk; raising it to 37 and retrying"
+            python3 - <<'PY'
+          import re, glob
+          hit = False
+          for p in glob.glob('android/app/build.gradle*'):
+              s = open(p, encoding='utf-8').read()
+              n = re.sub(r'compileSdk(?:Version)?\s*=?\s*flutter\.compileSdkVersion', 'compileSdk = 37', s)
+              if n != s:
+                  open(p, 'w', encoding='utf-8').write(n); hit = True; print('patched', p)
+          if not hit: print('compileSdk line not found; showing file'); print(open(glob.glob('android/app/build.gradle*')[0], encoding='utf-8').read())
+          PY
+            flutter build apk --release 2>&1 | tee build.log
+            rc=${PIPESTATUS[0]}
+          fi
+          if [ $rc -ne 0 ]; then
+            echo "=== analyze errors (first 40) ==="
+            grep -E "^\s*error" analyze.txt | head -40 || echo "(none)"
+          fi
+          exit $rc
+
+      - name: Name the APK
+        run: |
+          cp build_app/build/app/outputs/flutter-apk/app-release.apk owner-app-release.apk
+          ls -la owner-app-release.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-apk
+          path: owner-app-release.apk

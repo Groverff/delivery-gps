@@ -204,6 +204,7 @@ class ProductScreen extends StatelessWidget {
               const SizedBox(height: 10),
               Row(children: <Widget>[
                 Kpi(icon: Icons.warehouse_rounded, value: '${qtyStr(p.stock)} ${p.unit}', caption: 'في المستودع', color: p.lowStock ? C.warn : C.violetL),
+                if (st.inVansTotal(p.id) > 0) ...<Widget>[const SizedBox(width: 10), Kpi(icon: Icons.local_shipping_rounded, value: qtyStr(st.inVansTotal(p.id)), caption: 'في السيارات', color: C.ok)],
                 if (p.min > 0) ...<Widget>[const SizedBox(width: 10), Kpi(icon: Icons.notifications_active_rounded, value: qtyStr(p.min), caption: 'حدّ التنبيه', color: C.dim)],
               ]),
               const SizedBox(height: 16),
@@ -340,7 +341,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             Expanded(child: Field(ctl: _cost, label: 'سعر التكلفة', icon: Icons.shopping_cart_checkout_rounded, number: true, ltr: true)),
           ]),
           Row(children: <Widget>[
-            Expanded(child: Field(ctl: _stock, label: isNew ? 'الكمية الابتدائية' : 'المخزون', icon: Icons.warehouse_rounded, number: true, ltr: true)),
+            Expanded(child: Field(ctl: _stock, label: isNew ? 'الكمية في المستودع' : 'المخزون في المستودع', icon: Icons.warehouse_rounded, number: true, ltr: true)),
             const SizedBox(width: 10),
             Expanded(child: Field(ctl: _min, label: 'حدّ التنبيه', icon: Icons.notifications_active_rounded, number: true, ltr: true)),
           ]),

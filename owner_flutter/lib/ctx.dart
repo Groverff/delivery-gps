@@ -36,6 +36,12 @@ String errText(Object e) {
     if (m == 'owner_exists') return 'هذا المشروع له مالك آخر بالفعل. سجّل الدخول بحساب المالك';
     if (m == 'owner_needs_email_account') return 'سجّل الدخول بالبريد وكلمة السر';
     if (m == 'session_lost' || e.status == 401) return 'انتهت الجلسة. سجّل الدخول من جديد';
+    if (m == 'no_stock') return 'الكمية أكبر من مخزون المستودع';
+    if (m == 'no_van_stock') return 'الكمية أكبر مما في السيارة';
+    if (m == 'bad_qty') return 'الكمية غير صالحة';
+    if (m == 'bad_op') return 'تعارض في العملية. أعد فتح الشاشة وحاول مجددًا';
+    if (m == 'no_such_worker') return 'العامل غير موجود';
+    if (m == 'no_such_product') return 'المنتج غير موجود';
     if (l.contains('bucket not found')) return 'مخزن الصور غير مفعّل. شغّل ملف migrate-004-photos.sql في Supabase';
     if (l.contains('mime') || l.contains('not supported')) return 'نوع الصورة غير مدعوم';
     if (e.status == 413 || l.contains('too large') || l.contains('maximum allowed size')) return 'الصورة كبيرة جدًا';

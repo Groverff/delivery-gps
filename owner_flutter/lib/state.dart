@@ -22,6 +22,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool syncing = false;
   bool online = true;
   bool balancesMissing = false;
+  bool vansMissing = false;
   String? lastError;
   DateTime? lastSync;
   String email = '';
@@ -34,6 +35,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   List<OPay> pays = <OPay>[];
   Map<String, OLive> live = <String, OLive>{};
   Map<String, double> balances = <String, double>{};
+  /// ما في سيارة كل عامل الآن: {معرّف العامل: {معرّف المنتج: الكمية}}
+  Map<String, Map<String, double>> vans = <String, Map<String, double>>{};
   Map<String, dynamic> settings = <String, dynamic>{};
 
   final Map<String, Map<String, Map<String, dynamic>>> _rows = <String, Map<String, Map<String, dynamic>>>{
@@ -156,6 +159,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _payRows = <Map<String, dynamic>>[];
     live = <String, OLive>{};
     balances = <String, double>{};
+    vans = <String, Map<String, double>>{};
     settings = <String, dynamic>{};
     _firstActivity = true;
     _knownSales = <String>{};
@@ -188,6 +192,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     final b = c['balances'];
     if (b is Map) balances = b.map((k, v) => MapEntry(k.toString(), toD(v)));
+    vans = _parseVans(c['vans']);
     final st = c['settings'];
     if (st is Map) settings = Map<String, dynamic>.from(st);
     final ts = toS(c['lastSync']);
@@ -210,6 +215,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       'pays': _payRows,
       'live': liveRows,
       'balances': balances,
+      'vans': vans,
       'settings': settings,
       'lastSync': DateTime.now().toIso8601String(),
     });
@@ -235,6 +241,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       await _pullActivity();
       await _pullLive();
       await _pullBalances();
+      await _pullVans();
       await _pullSettings();
       online = true;
       lastError = null;
@@ -343,6 +350,40 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  Map<String, Map<String, double>> _parseVans(dynamic d) {
+    final m = <String, Map<String, double>>{};
+    if (d is Map) {
+      d.forEach((k, v) {
+        final inner = <String, double>{};
+        if (v is Map) {
+          v.forEach((pk, pv) {
+            final q = toD(pv);
+            if (q > 0) inner[pk.toString()] = q;
+          });
+        }
+        m[k.toString()] = inner;
+      });
+    }
+    return m;
+  }
+
+  Future<void> _pullVans() async {
+    try {
+      final d = await api.rpc('o_vans');
+      if (d is Map) {
+        vans = _parseVans(d);
+        vansMissing = false;
+      }
+    } on ApiError catch (e) {
+      final l = e.message.toLowerCase();
+      if (l.contains('o_vans') || l.contains('could not find') || l.contains('schema cache')) {
+        vansMissing = true;
+      } else {
+        rethrow;
+      }
+    }
+  }
+
   Future<void> _pullSettings() async {
     final rows = await api.select('settings', 'select=*&k=eq.shared');
     if (rows.isNotEmpty && rows.first['v'] is Map) settings = Map<String, dynamic>.from(rows.first['v'] as Map);
@@ -395,6 +436,40 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await _after();
   }
 
+  /// تحميل أصناف في سيارة عامل (أو إرجاعها إلى المستودع). كل صنف عملية مستقلة وذرّية في الخادم.
+  /// [ops] معرّف عملية لكل صنف: إعادة الإرسال بنفس المعرّف لا تكرّر التحميل.
+  /// يعيد أخطاء الأصناف الفاشلة {معرّف المنتج: نص الخطأ}؛ الخريطة الفارغة تعني نجاح الكل.
+  Future<Map<String, String>> moveVan(String workerId, Map<String, double> items, Map<String, String> ops, {required bool back}) async {
+    final failed = <String, String>{};
+    var stop = false;
+    try {
+      for (final e in items.entries) {
+        if (e.value <= 0) continue;
+        if (stop) {
+          failed[e.key] = 'لا يوجد اتصال بالإنترنت';
+          continue;
+        }
+        try {
+          await api.rpc('o_move_van', <String, dynamic>{
+            'p_worker': workerId,
+            'p_pid': e.key,
+            'p_qty': back ? -e.value : e.value,
+            'p_note': '',
+            'p_op': ops[e.key] ?? '',
+          });
+        } on OfflineError {
+          stop = true;
+          failed[e.key] = 'لا يوجد اتصال بالإنترنت';
+        } on ApiError catch (x) {
+          failed[e.key] = errText(x);
+        }
+      }
+    } finally {
+      await _after();
+    }
+    return failed;
+  }
+
   Future<void> saveSettings(Map<String, dynamic> v) async {
     await api.upsert('settings', <Map<String, dynamic>>[
       <String, dynamic>{'k': 'shared', 'v': v},
@@ -432,6 +507,30 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (p.id == id) return p;
     }
     return null;
+  }
+
+  // ───────── سيارات العمال ─────────
+  Map<String, double> vanOf(String workerId) => vans[workerId] ?? const <String, double>{};
+  double vanQtyOf(String workerId, String pid) => vanOf(workerId)[pid] ?? 0;
+  int vanKinds(String workerId) => vanOf(workerId).length;
+
+  /// الكمية الموجودة في كل السيارات من منتج (خارج المستودع)
+  double inVansTotal(String pid) {
+    var t = 0.0;
+    for (final v in vans.values) {
+      t += v[pid] ?? 0;
+    }
+    return t;
+  }
+
+  /// قيمة بضاعة السيارة بسعر البيع
+  double vanValue(String workerId) {
+    var t = 0.0;
+    vanOf(workerId).forEach((pid, q) {
+      final p = productById(pid);
+      if (p != null) t += q * p.price;
+    });
+    return t;
   }
 
   List<OShop> storesOf(String mallId) => shops.where((s) => s.parentId == mallId).toList();

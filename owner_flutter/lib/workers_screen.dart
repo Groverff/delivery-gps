@@ -13,6 +13,7 @@ import 'state.dart';
 import 'theme.dart';
 import 'ui.dart';
 import 'util.dart';
+import 'van_screen.dart';
 import 'widgets.dart';
 
 const List<String> kWorkerColors = <String>['#8B5CF6', '#F472B6', '#34D399', '#FBBF24', '#60A5FA', '#FB923C', '#22D3EE', '#F87171'];
@@ -59,9 +60,10 @@ class WorkerCard extends StatelessWidget {
                   children: <Widget>[
                     Text(w.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(15, w: FontWeight.w600)),
                     const SizedBox(height: 4),
-                    Row(children: <Widget>[
+                    Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: <Widget>[
                       StatusPill(color: s.color, text: s.label),
-                      if (l != null && s.kind != 'none') ...<Widget>[const SizedBox(width: 6), Text(agoOf(l.ts), style: tx(11, c: C.faint))],
+                      if (l != null && s.kind != 'none') Text(agoOf(l.ts), style: tx(11, c: C.faint)),
+                      if (w.active && !st.vansMissing && st.vans.containsKey(w.id) && st.vanKinds(w.id) == 0) const Tag('السيارة فارغة', color: C.warn, icon: Icons.inventory_2_outlined),
                     ]),
                   ],
                 ),
@@ -233,6 +235,8 @@ class WorkerScreen extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(child: _smallBtn(Icons.call_rounded, 'اتصال', w.phone.isEmpty ? null : () => callPhone(w.phone))),
               ]),
+              SectionTitle('بضاعة السيارة${st.vanKinds(w.id) > 0 ? ' (${st.vanKinds(w.id)})' : ''}'),
+              _vanBox(context, st, w),
               if (w.communes.isNotEmpty) ...<Widget>[
                 const SectionTitle('البلديات المكلّف بها'),
                 Wrap(spacing: 8, runSpacing: 8, children: <Widget>[for (final c in w.communes) Tag(st.communes.nameOf(c), color: st.communes.byIdOrNull(c)?.color ?? C.violetL, icon: Icons.place_rounded)]),
@@ -262,6 +266,57 @@ class WorkerScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _vanBox(BuildContext context, AppState st, OWorker w) {
+    final van = st.vanOf(w.id);
+    final rows = van.entries.where((e) => e.value > 0).toList();
+    return GlassBox(
+      radius: 22,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (st.vansMissing)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(children: <Widget>[
+                const Icon(Icons.info_outline_rounded, color: C.warn, size: 20),
+                const SizedBox(width: 8),
+                Expanded(child: Text('لتفعيل تحميل السيارات شغّل ملف migrate-005-van.sql مرة واحدة في Supabase.', style: tx(12.5, h: 1.45))),
+              ]),
+            )
+          else if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(children: <Widget>[
+                const Icon(Icons.inventory_2_outlined, color: C.warn, size: 22),
+                const SizedBox(width: 8),
+                Expanded(child: Text('السيارة فارغة. حمّل بضاعة من المستودع ليتمكّن العامل من البيع.', style: tx(13, c: C.dim, h: 1.45))),
+              ]),
+            )
+          else ...<Widget>[
+            for (final e in rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(children: <Widget>[
+                  PhotoThumb(path: st.productById(e.key)?.photo ?? '', icon: Icons.inventory_2_rounded, color: C.violetL, size: 38, radius: 12),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(st.productById(e.key)?.name ?? 'منتج محذوف', maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(13.5, w: FontWeight.w500))),
+                  Text('${qtyStr(e.value)} ${st.productById(e.key)?.unit ?? ''}', style: tx(13.5, w: FontWeight.w700, c: C.glow)),
+                ]),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text('قيمتها بسعر البيع: ${moneyOf(st, st.vanValue(w.id))}', style: tx(11.5, c: C.dim)),
+            ),
+          ],
+          BigButton(icon: Icons.local_shipping_rounded, label: 'تحميل السيارة', height: 50, onTap: st.vansMissing ? null : () => pushScreen(context, VanScreen(workerId: w.id))),
+          const SizedBox(height: 8),
+          _smallBtn(Icons.undo_rounded, 'إرجاع إلى المستودع', (st.vansMissing || rows.isEmpty) ? null : () => pushScreen(context, VanScreen(workerId: w.id, back: true))),
+        ],
+      ),
     );
   }
 

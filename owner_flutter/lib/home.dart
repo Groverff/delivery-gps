@@ -14,6 +14,7 @@ import 'state.dart';
 import 'theme.dart';
 import 'ui.dart';
 import 'util.dart';
+import 'van_screen.dart';
 import 'widgets.dart';
 import 'workers_screen.dart';
 
@@ -158,6 +159,13 @@ class HomeTab extends StatelessWidget {
         out.add(_Alert(Icons.link_off_rounded, C.warn, '${w.name} لم يربط جهازه بعد', 'أعطه الرمز ${w.code.isEmpty ? '' : w.code} ليدخل بتطبيق العامل', () => pushScreen(context, WorkerScreen(id: w.id))));
       }
     }
+    if (!st.vansMissing && st.products.isNotEmpty) {
+      for (final w in st.workers) {
+        if (w.active && w.linked && st.vans.containsKey(w.id) && st.vanKinds(w.id) == 0) {
+          out.add(_Alert(Icons.inventory_2_outlined, C.warn, 'سيارة ${w.name} فارغة', 'حمّل بضاعة ليتمكّن من البيع', () => pushScreen(context, VanScreen(workerId: w.id))));
+        }
+      }
+    }
     final low = st.products.where((p) => p.lowStock).toList();
     if (low.isNotEmpty) {
       out.add(_Alert(Icons.production_quantity_limits_rounded, C.warn, '${low.length} منتجات قاربت على النفاد', low.take(3).map((e) => e.name).join('، '), () => onTab(3)));
@@ -244,6 +252,11 @@ class HomeTab extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: GlassBox(tint: C.warn, radius: 16, padding: const EdgeInsets.all(12), child: Row(children: <Widget>[const Icon(Icons.info_outline_rounded, color: C.warn, size: 20), const SizedBox(width: 8), Expanded(child: Text('لإظهار الديون شغّل ملف migrate-003-balances.sql مرة واحدة في Supabase.', style: tx(12.5, h: 1.45)))])),
+                ),
+              if (st.vansMissing)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: GlassBox(tint: C.warn, radius: 16, padding: const EdgeInsets.all(12), child: Row(children: <Widget>[const Icon(Icons.info_outline_rounded, color: C.warn, size: 20), const SizedBox(width: 8), Expanded(child: Text('لتفعيل تحميل السيارات شغّل ملف migrate-005-van.sql مرة واحدة في Supabase.', style: tx(12.5, h: 1.45)))])),
                 ),
               const SizedBox(height: 4),
               Row(

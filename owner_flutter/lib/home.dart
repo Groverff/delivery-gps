@@ -162,7 +162,7 @@ class HomeTab extends StatelessWidget {
     if (!st.vansMissing && st.products.isNotEmpty) {
       for (final w in st.workers) {
         if (w.active && w.linked && st.vans.containsKey(w.id) && st.vanKinds(w.id) == 0) {
-          out.add(_Alert(Icons.inventory_2_outlined, C.warn, 'سيارة ${w.name} فارغة', 'حمّل بضاعة ليتمكّن من البيع', () => pushScreen(context, VanScreen(workerId: w.id))));
+          out.add(_Alert(Icons.inventory_2_outlined, C.warn, 'سيارة ${w.name} فارغة', 'حدّد كمية كل منتج في سيارته ليتمكّن من البيع', () => pushScreen(context, VanScreen(workerId: w.id))));
         }
       }
     }
@@ -256,7 +256,7 @@ class HomeTab extends StatelessWidget {
               if (st.vansMissing)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: GlassBox(tint: C.warn, radius: 16, padding: const EdgeInsets.all(12), child: Row(children: <Widget>[const Icon(Icons.info_outline_rounded, color: C.warn, size: 20), const SizedBox(width: 8), Expanded(child: Text('لتفعيل تحميل السيارات شغّل ملف migrate-005-van.sql مرة واحدة في Supabase.', style: tx(12.5, h: 1.45)))])),
+                  child: GlassBox(tint: C.warn, radius: 16, padding: const EdgeInsets.all(12), child: Row(children: <Widget>[const Icon(Icons.info_outline_rounded, color: C.warn, size: 20), const SizedBox(width: 8), Expanded(child: Text('شغّل ملفي migrate-005-van.sql ثم migrate-006-vanset.sql مرة واحدة في Supabase.', style: tx(12.5, h: 1.45)))])),
                 ),
               const SizedBox(height: 4),
               Row(

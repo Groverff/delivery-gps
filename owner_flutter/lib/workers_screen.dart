@@ -284,7 +284,7 @@ class WorkerScreen extends StatelessWidget {
               child: Row(children: <Widget>[
                 const Icon(Icons.info_outline_rounded, color: C.warn, size: 20),
                 const SizedBox(width: 8),
-                Expanded(child: Text('لتفعيل تحميل السيارات شغّل ملف migrate-005-van.sql مرة واحدة في Supabase.', style: tx(12.5, h: 1.45))),
+                Expanded(child: Text('شغّل ملفي migrate-005-van.sql ثم migrate-006-vanset.sql مرة واحدة في Supabase.', style: tx(12.5, h: 1.45))),
               ]),
             )
           else if (rows.isEmpty)
@@ -293,7 +293,7 @@ class WorkerScreen extends StatelessWidget {
               child: Row(children: <Widget>[
                 const Icon(Icons.inventory_2_outlined, color: C.warn, size: 22),
                 const SizedBox(width: 8),
-                Expanded(child: Text('السيارة فارغة. حمّل بضاعة من المستودع ليتمكّن العامل من البيع.', style: tx(13, c: C.dim, h: 1.45))),
+                Expanded(child: Text('السيارة فارغة. حدّد الكمية الموجودة من كل منتج ليتمكّن العامل من البيع.', style: tx(13, c: C.dim, h: 1.45))),
               ]),
             )
           else ...<Widget>[
@@ -312,9 +312,7 @@ class WorkerScreen extends StatelessWidget {
               child: Text('قيمتها بسعر البيع: ${moneyOf(st, st.vanValue(w.id))}', style: tx(11.5, c: C.dim)),
             ),
           ],
-          BigButton(icon: Icons.local_shipping_rounded, label: 'تحميل السيارة', height: 50, onTap: st.vansMissing ? null : () => pushScreen(context, VanScreen(workerId: w.id))),
-          const SizedBox(height: 8),
-          _smallBtn(Icons.undo_rounded, 'إرجاع إلى المستودع', (st.vansMissing || rows.isEmpty) ? null : () => pushScreen(context, VanScreen(workerId: w.id, back: true))),
+          BigButton(icon: Icons.edit_rounded, label: 'تحديد الكميات', height: 50, onTap: st.vansMissing ? null : () => pushScreen(context, VanScreen(workerId: w.id))),
         ],
       ),
     );

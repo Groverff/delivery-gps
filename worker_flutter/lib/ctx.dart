@@ -31,7 +31,16 @@ String errText(Object e) {
       case 'not_a_worker':
       case 'session_lost':
         return 'انتهى ربط الجهاز. أدخل الرمز من جديد';
+      case 'not_allowed':
+        return 'هذا المنتج غير مخصّص لك';
+      case 'bad_qty':
+      case 'bad_items':
+        return 'الكمية غير صالحة';
+      case 'no_such_product':
+        return 'المنتج لم يعد موجودًا';
     }
+    final low = e.message.toLowerCase();
+    if (low.contains('could not find the function') || low.contains('schema cache')) return 'الميزة غير مفعّلة بعد في الخادم. أخبر المالك';
     if (e.message.toLowerCase().contains('anonymous')) return 'فعّل «Anonymous sign-ins» في لوحة Supabase';
     return 'خطأ: ${e.message}';
   }

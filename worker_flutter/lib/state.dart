@@ -391,6 +391,24 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
+  /// يضبط الكمية الموجودة فعلًا في السيارة لأصناف (يحتاج إنترنت). [want] = {معرّف المنتج: الكمية الجديدة}.
+  Future<void> setVan(Map<String, double> want) async {
+    if (!linked || want.isEmpty) return;
+    final items = <Map<String, dynamic>>[];
+    want.forEach((pid, q) {
+      // مبيعات لم تصل للخادم بعد تُخصم محليًا فقط؛ نضيفها للهدف كي لا تُخصم مرتين
+      final pending = (_van[pid] ?? 0) - vanQty(pid);
+      items.add(<String, dynamic>{'pid': pid, 'qty': (q < 0 ? 0 : q) + (pending > 0 ? pending : 0)});
+    });
+    final r = await api.rpc('w_set_van', <String, dynamic>{'p_items': items, 'p_op': uid('v')});
+    if (r is Map && r['van'] is Map) {
+      _van = <String, double>{};
+      (r['van'] as Map).forEach((k, x) => _van[k.toString()] = toD(x));
+      await _persistCache();
+      notifyListeners();
+    }
+  }
+
   double vanQty(String pid) {
     var q = _van[pid] ?? 0;
     for (final s in sales) {

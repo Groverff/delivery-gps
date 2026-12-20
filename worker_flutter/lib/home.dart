@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'ctx.dart';
 import 'haptics.dart';
 import 'map_screen.dart';
 import 'models.dart';
+import 'photo.dart';
 import 'pulse.dart';
 import 'receipt_screen.dart';
 import 'sell.dart';
@@ -369,8 +371,56 @@ class _SyncChip extends StatelessWidget {
 }
 
 // ───────────────────────── سيارتي ─────────────────────────
-class VanTab extends StatelessWidget {
+/// بضاعة السيارة: تظهر هنا كل منتجاتي مباشرة، وأكتب بنفسي الكمية الموجودة فعلًا بجانب كل منتج.
+class VanTab extends StatefulWidget {
   const VanTab({super.key});
+
+  @override
+  State<VanTab> createState() => _VanTabState();
+}
+
+class _VanTabState extends State<VanTab> {
+  bool _edit = false;
+  bool _busy = false;
+  final Map<String, TextEditingController> _ctl = <String, TextEditingController>{};
+  final TextEditingController _find = TextEditingController();
+
+  @override
+  void dispose() {
+    for (final c in _ctl.values) {
+      c.dispose();
+    }
+    _find.dispose();
+    super.dispose();
+  }
+
+  TextEditingController _c(String pid, double cur) => _ctl.putIfAbsent(pid, () => TextEditingController(text: cur <= 0 ? '' : qtyStr(cur)));
+
+  void _bump(String pid, double cur, double d) {
+    Hx.tap();
+    final c = _c(pid, cur);
+    final v = parseNum(c.text) + d;
+    c.text = v <= 0 ? '' : qtyStr(v);
+    setState(() {});
+  }
+
+  Future<void> _save(AppState st, Map<String, double> changes) async {
+    setState(() => _busy = true);
+    try {
+      await st.setVan(changes);
+      Hx.heartbeat();
+      if (mounted) {
+        toast(context, 'تم حفظ كميات السيارة');
+        _ctl.clear();
+        setState(() => _edit = false);
+      }
+    } catch (e) {
+      Hx.warn();
+      if (mounted) toast(context, errText(e), bad: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -378,53 +428,175 @@ class VanTab extends StatelessWidget {
     return ListenableBuilder(
       listenable: st,
       builder: (context, _) {
-        final rows = st.products.map((p) => MapEntry<Product, double>(p, st.vanQty(p.id))).where((e) => e.value != 0).toList();
-        rows.sort((a, b) => a.key.company.compareTo(b.key.company));
+        final all = st.products.toList()
+          ..sort((a, b) {
+            final c = a.company.compareTo(b.company);
+            return c != 0 ? c : a.name.compareTo(b.name);
+          });
+        final q = normDigits(_find.text).trim().toLowerCase();
+        final shown = all.where((p) => q.isEmpty || p.name.toLowerCase().contains(q) || p.company.toLowerCase().contains(q)).toList();
+        var kinds = 0;
         var value = 0.0;
-        for (final e in rows) {
-          value += e.value * e.key.price;
+        for (final p in all) {
+          final v = st.vanQty(p.id);
+          if (v > 0) {
+            kinds++;
+            value += v * p.price;
+          }
+        }
+        final changes = <String, double>{};
+        if (_edit) {
+          for (final p in all) {
+            final c = _ctl[p.id];
+            if (c == null) continue;
+            final nv = parseNum(c.text);
+            final cur = st.vanQty(p.id) < 0 ? 0.0 : st.vanQty(p.id);
+            if ((nv - cur).abs() > 0.0001) changes[p.id] = nv;
+          }
         }
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
           children: <Widget>[
-            Text('بضاعة سيارتي', style: tx(21, w: FontWeight.w700)),
+            Row(
+              children: <Widget>[
+                Expanded(child: Text('بضاعة سيارتي', style: tx(21, w: FontWeight.w700))),
+                Pressable(
+                  onTap: _busy
+                      ? null
+                      : () {
+                          Hx.tap();
+                          _ctl.clear();
+                          setState(() => _edit = !_edit);
+                        },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    decoration: BoxDecoration(color: _edit ? C.surface2 : C.violet.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(20), border: Border.all(color: _edit ? C.line : C.violetL)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                      Icon(_edit ? Icons.close_rounded : Icons.edit_rounded, size: 17, color: C.violetL),
+                      const SizedBox(width: 6),
+                      Text(_edit ? 'إلغاء' : 'تحديد الكميات', style: tx(12.5, w: FontWeight.w600)),
+                    ]),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 10),
             Row(
               children: <Widget>[
-                Kpi(icon: Icons.inventory_2_rounded, value: '${rows.length}', caption: 'صنف'),
+                Kpi(icon: Icons.inventory_2_rounded, value: '$kinds', caption: 'صنف في السيارة'),
                 const SizedBox(width: 10),
                 Kpi(icon: Icons.account_balance_wallet_rounded, value: money(value), caption: 'القيمة ${st.currency}'),
               ],
             ),
-            const SizedBox(height: 14),
-            if (rows.isEmpty)
-              GlassBox(child: Row(children: <Widget>[const Icon(Icons.inbox_rounded, color: C.dim), const SizedBox(width: 10), Text('السيارة فارغة. اطلب من المالك تحميل بضاعة.', style: tx(13.5, c: C.dim))])),
-            for (final e in rows)
+            const SizedBox(height: 12),
+            if (_edit) ...<Widget>[
+              Text('اكتب الكمية الموجودة فعلًا في سيارتك لكل صنف، ثم اضغط حفظ.', style: tx(12.5, c: C.dim, h: 1.5)),
+              const SizedBox(height: 10),
+              if (changes.isNotEmpty) ...<Widget>[
+                BigButton(icon: Icons.check_rounded, label: 'حفظ ${changes.length} تغيير', height: 52, busy: _busy, onTap: () => _save(st, changes)),
+                const SizedBox(height: 12),
+              ],
+            ] else if (kinds == 0 && all.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: GlassBox(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(e.key.name, style: tx(14.5, w: FontWeight.w600)),
-                            if (e.key.company.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(e.key.company, style: tx(11.5, c: C.dim))),
-                          ],
-                        ),
-                      ),
-                      Text(qtyStr(e.value), style: tx(22, w: FontWeight.w700, c: e.value <= 3 ? C.warn : C.text)),
-                      const SizedBox(width: 4),
-                      Text(e.key.unit, style: tx(11.5, c: C.dim)),
-                    ],
-                  ),
+                padding: const EdgeInsets.only(bottom: 12),
+                child: GlassBox(child: Row(children: <Widget>[const Icon(Icons.touch_app_rounded, color: C.violetL), const SizedBox(width: 10), Expanded(child: Text('اضغط «تحديد الكميات» واكتب ما في سيارتك من كل صنف.', style: tx(13.5, c: C.dim, h: 1.5)))])),
+              ),
+            if (all.length > 8)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: TextField(
+                  controller: _find,
+                  onChanged: (_) => setState(() {}),
+                  style: tx(15),
+                  decoration: InputDecoration(hintText: 'بحث عن منتج', hintStyle: tx(14, c: C.faint), prefixIcon: const Icon(Icons.search_rounded, color: C.violetL, size: 21)),
                 ),
               ),
+            if (all.isEmpty)
+              GlassBox(child: Row(children: <Widget>[const Icon(Icons.inbox_rounded, color: C.dim), const SizedBox(width: 10), Expanded(child: Text('لا توجد منتجات مخصّصة لك بعد. اطلب من المالك إضافتها.', style: tx(13.5, c: C.dim, h: 1.5)))])),
+            for (final p in shown) _row(st, p),
           ],
         );
       },
+    );
+  }
+
+  Widget _row(AppState st, Product p) {
+    final raw = st.vanQty(p.id);
+    final cur = raw < 0 ? 0.0 : raw;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Pressable(
+        onTap: _edit
+            ? null
+            : () {
+                Hx.tap();
+                setState(() => _edit = true);
+              },
+        scale: 0.98,
+        child: GlassBox(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: <Widget>[
+              PhotoThumb(path: p.photo, icon: Icons.inventory_2_rounded, color: C.violetL, size: 46, radius: 14),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: tx(14.5, w: FontWeight.w600, h: 1.3)),
+                    if (p.company.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(p.company, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(11.5, c: C.dim))),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (_edit)
+                _stepper(p.id, cur)
+              else ...<Widget>[
+                Text(qtyStr(cur), style: tx(22, w: FontWeight.w700, c: cur <= 0 ? C.faint : (cur <= 3 ? C.warn : C.text))),
+                const SizedBox(width: 4),
+                Text(p.unit, style: tx(11.5, c: C.dim)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _stepper(String pid, double cur) {
+    Widget btn(IconData icon, double d) {
+      return Pressable(
+        onTap: () => _bump(pid, cur, d),
+        child: Container(
+          width: 34,
+          height: 40,
+          decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line)),
+          child: Icon(icon, size: 19, color: C.violetL),
+        ),
+      );
+    }
+
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          btn(Icons.remove_rounded, -1),
+          SizedBox(
+            width: 58,
+            child: TextField(
+              controller: _c(pid, cur),
+              textAlign: TextAlign.center,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.,٠-٩٫]'))],
+              style: tx(15, w: FontWeight.w700),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(isDense: true, hintText: '0', hintStyle: tx(15, c: C.faint), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11)),
+            ),
+          ),
+          btn(Icons.add_rounded, 1),
+        ],
+      ),
     );
   }
 }

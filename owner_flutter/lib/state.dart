@@ -436,38 +436,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await _after();
   }
 
-  /// تحميل أصناف في سيارة عامل (أو إرجاعها إلى المستودع). كل صنف عملية مستقلة وذرّية في الخادم.
-  /// [ops] معرّف عملية لكل صنف: إعادة الإرسال بنفس المعرّف لا تكرّر التحميل.
-  /// يعيد أخطاء الأصناف الفاشلة {معرّف المنتج: نص الخطأ}؛ الخريطة الفارغة تعني نجاح الكل.
-  Future<Map<String, String>> moveVan(String workerId, Map<String, double> items, Map<String, String> ops, {required bool back}) async {
-    final failed = <String, String>{};
-    var stop = false;
-    try {
-      for (final e in items.entries) {
-        if (e.value <= 0) continue;
-        if (stop) {
-          failed[e.key] = 'لا يوجد اتصال بالإنترنت';
-          continue;
-        }
-        try {
-          await api.rpc('o_move_van', <String, dynamic>{
-            'p_worker': workerId,
-            'p_pid': e.key,
-            'p_qty': back ? -e.value : e.value,
-            'p_note': '',
-            'p_op': ops[e.key] ?? '',
-          });
-        } on OfflineError {
-          stop = true;
-          failed[e.key] = 'لا يوجد اتصال بالإنترنت';
-        } on ApiError catch (x) {
-          failed[e.key] = errText(x);
-        }
-      }
-    } finally {
-      await _after();
+  /// يضبط الكمية الموجودة فعلًا في سيارة عامل (عدة أصناف في طلب واحد). لا علاقة له بالمستودع.
+  /// [op] معرّف العملية: لو انقطع الاتصال بعد وصول الطلب وأُعيد الإرسال بنفس المعرّف فلا يتكرر الضبط.
+  Future<void> setVan(String workerId, Map<String, double> want, String op) async {
+    final items = <Map<String, dynamic>>[
+      for (final e in want.entries) <String, dynamic>{'pid': e.key, 'qty': e.value < 0 ? 0 : e.value},
+    ];
+    final r = await api.rpc('o_set_van', <String, dynamic>{'p_worker': workerId, 'p_items': items, 'p_op': op});
+    if (r is Map && r['van'] is Map) {
+      final one = _parseVans(<String, dynamic>{workerId: r['van']});
+      vans = <String, Map<String, double>>{...vans, ...one};
+      notifyListeners();
     }
-    return failed;
+    await _after();
   }
 
   Future<void> saveSettings(Map<String, dynamic> v) async {

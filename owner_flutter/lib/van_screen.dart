@@ -11,30 +11,21 @@ import 'ui.dart';
 import 'util.dart';
 import 'widgets.dart';
 
-/// تحميل سيارة عامل من المستودع، أو إرجاع بضاعة منها إلى المستودع.
-/// العامل لا يستطيع بيع صنف ما لم يكن في سيارته، لذلك هذه الشاشة هي التي تجعل «بضاعة سيارتي» تمتلئ عنده.
+/// بضاعة سيارة عامل: منتجاته تظهر مباشرة وتكتب الكمية الموجودة فعلًا بجانب كل منتج. بلا مستودع ولا تحميل ولا إرجاع.
 class VanScreen extends StatefulWidget {
-  const VanScreen({super.key, required this.workerId, this.back = false});
+  const VanScreen({super.key, required this.workerId});
   final String workerId;
-  final bool back;
 
   @override
   State<VanScreen> createState() => _VanScreenState();
 }
 
 class _VanScreenState extends State<VanScreen> {
-  late bool _back;
   final Map<String, TextEditingController> _ctl = <String, TextEditingController>{};
-  final Map<String, String> _opIds = <String, String>{};
-  final Map<String, String> _errs = <String, String>{};
   final TextEditingController _find = TextEditingController();
   bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _back = widget.back;
-  }
+  String _opSig = '';
+  String _op = '';
 
   @override
   void dispose() {
@@ -45,87 +36,52 @@ class _VanScreenState extends State<VanScreen> {
     super.dispose();
   }
 
-  TextEditingController _c(String pid) => _ctl.putIfAbsent(pid, () => TextEditingController());
+  TextEditingController _c(String pid, double cur) => _ctl.putIfAbsent(pid, () => TextEditingController(text: cur <= 0 ? '' : qtyStr(cur)));
 
-  double _qty(String pid) => parseNum(_c(pid).text);
-
-  void _setQty(String pid, double v) {
-    final x = v < 0 ? 0.0 : v;
-    _c(pid).text = x == 0 ? '' : qtyStr(x);
-    _errs.remove(pid);
+  void _bump(String pid, double cur, double d) {
+    Hx.tap();
+    final c = _c(pid, cur);
+    final v = parseNum(c.text) + d;
+    c.text = v <= 0 ? '' : qtyStr(v);
     setState(() {});
   }
 
-  void _switch(bool back) {
-    if (_back == back) return;
-    Hx.tap();
-    for (final c in _ctl.values) {
-      c.text = '';
-    }
-    _errs.clear();
-    _opIds.clear();
-    setState(() => _back = back);
-  }
-
-  /// المنتجات المعروضة: عند التحميل منتجات العامل (أو الكل إن لم تُحدَّد) مع أي صنف في سيارته؛ وعند الإرجاع ما في سيارته فقط.
+  /// منتجات العامل (أو كل المنتجات إن لم تُحدَّد) مع أي صنف في سيارته
   List<OProduct> _items(AppState st, OWorker w) {
-    final van = st.vanOf(w.id);
     final q = normDigits(_find.text).trim().toLowerCase();
-    bool match(OProduct p) => q.isEmpty || p.name.toLowerCase().contains(q) || p.company.toLowerCase().contains(q);
     final out = <OProduct>[];
     for (final p in st.products) {
-      final inVan = (van[p.id] ?? 0) > 0;
-      final shown = _back ? inVan : (w.products.isEmpty || w.products.contains(p.id) || inVan);
-      if (shown && match(p)) out.add(p);
+      final shown = w.products.isEmpty || w.products.contains(p.id) || st.vanQtyOf(w.id, p.id) > 0;
+      if (shown && (q.isEmpty || p.name.toLowerCase().contains(q) || p.company.toLowerCase().contains(q))) out.add(p);
     }
     return out;
   }
 
-  double _max(AppState st, OWorker w, OProduct p) => _back ? st.vanQtyOf(w.id, p.id) : p.stock;
+  Map<String, double> _changes(AppState st, OWorker w) {
+    final out = <String, double>{};
+    for (final p in st.products) {
+      final c = _ctl[p.id];
+      if (c == null) continue;
+      final nv = parseNum(c.text);
+      if ((nv - st.vanQtyOf(w.id, p.id)).abs() > 0.0001) out[p.id] = nv;
+    }
+    return out;
+  }
 
-  Future<void> _submit(AppState st, OWorker w, List<OProduct> list) async {
-    final items = <String, double>{};
-    for (final p in list) {
-      final q = _qty(p.id);
-      if (q > 0) items[p.id] = q;
+  Future<void> _save(AppState st, OWorker w, Map<String, double> changes) async {
+    // معرّف ثابت لنفس مجموعة التغييرات: إعادة الضغط بعد انقطاع الاتصال لا تكرّر الضبط
+    final sig = changes.entries.map((e) => '${e.key}=${e.value.toStringAsFixed(2)}').join(',');
+    if (sig != _opSig) {
+      _opSig = sig;
+      _op = uid('v');
     }
-    if (items.isEmpty) return;
-    for (final p in list) {
-      final q = items[p.id];
-      if (q != null && q > _max(st, w, p) + 0.0001) {
-        toast(context, _back ? 'الكمية أكبر مما في السيارة' : 'الكمية أكبر من مخزون المستودع', bad: true);
-        return;
-      }
-    }
-    // معرّف ثابت لكل (صنف، نوع، كمية): لو انقطع الاتصال بعد وصول الطلب وأعدت الضغط لا يتكرر التحميل
-    final ops = <String, String>{};
-    items.forEach((pid, q) {
-      final sig = '${_back ? 'r' : 'l'}${q.toStringAsFixed(2)}';
-      final cur = _opIds[pid];
-      if (cur == null || !cur.startsWith('$sig|')) _opIds[pid] = '$sig|${uid('m')}';
-      ops[pid] = _opIds[pid]!.split('|').last;
-    });
-    setState(() {
-      _busy = true;
-      _errs.clear();
-    });
+    setState(() => _busy = true);
     try {
-      final failed = await st.moveVan(w.id, items, ops, back: _back);
-      if (!mounted) return;
-      for (final pid in items.keys) {
-        if (!failed.containsKey(pid)) {
-          _c(pid).text = '';
-          _opIds.remove(pid);
-        }
-      }
-      if (failed.isEmpty) {
-        Hx.heartbeat();
-        toast(context, _back ? 'تم إرجاع البضاعة إلى المستودع' : 'تم تحميل السيارة. تظهر عند العامل خلال أقل من دقيقة');
+      await st.setVan(w.id, changes, _op);
+      Hx.heartbeat();
+      if (mounted) {
+        toast(context, 'تم حفظ كميات السيارة. تظهر عند العامل خلال أقل من دقيقة');
         Navigator.of(context).pop();
-      } else {
-        Hx.warn();
-        setState(() => _errs.addAll(failed));
-        toast(context, 'تعذّر ${failed.length} من ${items.length}. راجع الأسطر الحمراء', bad: true);
       }
     } catch (e) {
       Hx.warn();
@@ -146,29 +102,16 @@ class _VanScreenState extends State<VanScreen> {
           return ScreenFrame(st: st, title: 'سيارة', child: const EmptyState(icon: Icons.person_off_rounded, title: 'لم يعد هذا العامل موجودًا'));
         }
         final list = _items(st, w);
-        var n = 0;
-        var over = false;
-        for (final p in list) {
-          final q = _qty(p.id);
-          if (q > 0) {
-            n++;
-            if (q > _max(st, w, p) + 0.0001) over = true;
-          }
-        }
+        final changes = _changes(st, w);
         return ScreenFrame(
           st: st,
-          title: _back ? 'إرجاع من سيارة ${w.name}' : 'تحميل سيارة ${w.name}',
+          title: 'سيارة ${w.name}',
           child: Column(
             children: <Widget>[
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   children: <Widget>[
-                    Row(children: <Widget>[
-                      Chip2(label: 'تحميل في السيارة', icon: Icons.south_east_rounded, on: !_back, onTap: () => _switch(false)),
-                      Chip2(label: 'إرجاع إلى المستودع', icon: Icons.undo_rounded, on: _back, color: C.warn, onTap: () => _switch(true)),
-                    ]),
-                    const SizedBox(height: 10),
                     if (st.vansMissing)
                       GlassBox(
                         tint: C.warn,
@@ -177,27 +120,20 @@ class _VanScreenState extends State<VanScreen> {
                         child: Row(children: <Widget>[
                           const Icon(Icons.info_outline_rounded, color: C.warn, size: 20),
                           const SizedBox(width: 8),
-                          Expanded(child: Text('لتفعيل التحميل شغّل ملف migrate-005-van.sql مرة واحدة في Supabase.', style: tx(12.5, h: 1.45))),
+                          Expanded(child: Text('شغّل ملفي migrate-005-van.sql ثم migrate-006-vanset.sql مرة واحدة في Supabase.', style: tx(12.5, h: 1.45))),
                         ]),
                       )
                     else
-                      Text(
-                        _back ? 'اختر الكمية التي تعود من السيارة إلى المستودع.' : 'اختر الكمية لكل صنف. تنقص من المستودع وتظهر في «بضاعة سيارتي» عند العامل.',
-                        style: tx(12.5, c: C.dim, h: 1.5),
-                      ),
+                      Text('اكتب الكمية الموجودة فعلًا في سيارة ${w.name} لكل صنف، ثم اضغط حفظ.', style: tx(12.5, c: C.dim, h: 1.5)),
                     if (st.products.length > 8) ...<Widget>[
                       const SizedBox(height: 10),
                       Field(ctl: _find, label: 'بحث عن منتج', icon: Icons.search_rounded, onChanged: (_) => setState(() {})),
                     ],
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     if (list.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 30),
-                        child: EmptyState(
-                          icon: _back ? Icons.inbox_rounded : Icons.inventory_2_rounded,
-                          title: _back ? 'السيارة فارغة' : 'لا توجد منتجات',
-                          hint: _back ? 'لا يوجد ما يُرجَع إلى المستودع.' : 'أضف منتجات أولًا من تبويب المنتجات.',
-                        ),
+                      const Padding(
+                        padding: EdgeInsets.only(top: 30),
+                        child: EmptyState(icon: Icons.inventory_2_rounded, title: 'لا توجد منتجات', hint: 'أضف منتجات من تبويب المنتجات، واختر منتجات العامل من صفحة تعديله.'),
                       ),
                     for (final p in list) _row(st, w, p),
                   ],
@@ -206,10 +142,10 @@ class _VanScreenState extends State<VanScreen> {
               Padding(
                 padding: EdgeInsets.fromLTRB(16, 6, 16, 14 + MediaQuery.of(context).padding.bottom),
                 child: BigButton(
-                  icon: _back ? Icons.undo_rounded : Icons.local_shipping_rounded,
-                  label: n == 0 ? (_back ? 'اختر ما تُرجعه' : 'اختر ما تحمّله') : (_back ? 'إرجاع $n صنف' : 'تحميل $n صنف'),
+                  icon: Icons.check_rounded,
+                  label: changes.isEmpty ? 'غيّر كمية ثم احفظ' : 'حفظ ${changes.length} تغيير',
                   busy: _busy,
-                  onTap: (n == 0 || over || st.vansMissing) ? null : () => _submit(st, w, list),
+                  onTap: (changes.isEmpty || st.vansMissing) ? null : () => _save(st, w, changes),
                 ),
               ),
             ],
@@ -220,56 +156,41 @@ class _VanScreenState extends State<VanScreen> {
   }
 
   Widget _row(AppState st, OWorker w, OProduct p) {
-    final inVan = st.vanQtyOf(w.id, p.id);
-    final q = _qty(p.id);
-    final max = _max(st, w, p);
-    final tooMuch = q > max + 0.0001;
-    final err = _errs[p.id];
-    final cap = _back ? 'في السيارة ${qtyStr(inVan)} ${p.unit}' : 'المستودع ${qtyStr(p.stock)} • السيارة ${qtyStr(inVan)}';
+    final cur = st.vanQtyOf(w.id, p.id);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: GlassBox(
         radius: 18,
-        tint: (tooMuch || err != null) ? C.bad : null,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                PhotoThumb(path: p.photo, icon: Icons.inventory_2_rounded, color: C.violetL, size: 46, radius: 14),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(14, w: FontWeight.w600)),
-                      const SizedBox(height: 2),
-                      Text(cap, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(11.5, c: (!_back && p.lowStock) ? C.warn : C.dim)),
-                    ],
-                  ),
-                ),
-                _stepper(p, q, max),
-              ],
+            PhotoThumb(path: p.photo, icon: Icons.inventory_2_rounded, color: C.violetL, size: 46, radius: 14),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: tx(14, w: FontWeight.w600, h: 1.3)),
+                  const SizedBox(height: 2),
+                  Text('الآن: ${qtyStr(cur)} ${p.unit}', maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(11.5, c: C.dim)),
+                ],
+              ),
             ),
-            if (tooMuch) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_back ? 'أكثر مما في السيارة (${qtyStr(max)})' : 'أكثر من مخزون المستودع (${qtyStr(max)})', style: tx(11.5, c: C.bad))),
-            if (err != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(err, style: tx(11.5, c: C.bad))),
+            const SizedBox(width: 6),
+            _stepper(p.id, cur),
           ],
         ),
       ),
     );
   }
 
-  Widget _stepper(OProduct p, double q, double max) {
-    Widget btn(IconData icon, VoidCallback onTap) {
+  Widget _stepper(String pid, double cur) {
+    Widget btn(IconData icon, double d) {
       return Pressable(
-        onTap: () {
-          Hx.tap();
-          onTap();
-        },
+        onTap: () => _bump(pid, cur, d),
         child: Container(
           width: 34,
-          height: 38,
+          height: 40,
           decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line)),
           child: Icon(icon, size: 19, color: C.violetL),
         ),
@@ -281,20 +202,20 @@ class _VanScreenState extends State<VanScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          btn(Icons.remove_rounded, () => _setQty(p.id, q - 1)),
+          btn(Icons.remove_rounded, -1),
           SizedBox(
             width: 58,
             child: TextField(
-              controller: _c(p.id),
+              controller: _c(pid, cur),
               textAlign: TextAlign.center,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.,٠-٩٫]'))],
               style: tx(15, w: FontWeight.w700),
-              onChanged: (_) => setState(() => _errs.remove(p.id)),
-              decoration: InputDecoration(isDense: true, hintText: '0', hintStyle: tx(15, c: C.faint), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10)),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(isDense: true, hintText: '0', hintStyle: tx(15, c: C.faint), contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11)),
             ),
           ),
-          btn(Icons.add_rounded, () => _setQty(p.id, q + 1)),
+          btn(Icons.add_rounded, 1),
         ],
       ),
     );

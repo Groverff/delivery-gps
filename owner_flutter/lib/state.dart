@@ -451,6 +451,39 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await _after();
   }
 
+  /// المبيعات والتحصيلات معًا، الأحدث أولًا
+  List<OOp> get ops {
+    final out = <OOp>[
+      for (final s in sales) OOp.sale(s),
+      for (final p in pays) OOp.pay(p),
+    ];
+    out.sort((a, b) => b.ts.compareTo(a.ts));
+    return out;
+  }
+
+  /// يحذف عملية (بيعًا أو تحصيلًا). تختفي من تطبيق العامل عند مزامنته التالية،
+  /// وترجع كمياتها إلى سيارته ويُعاد حساب دين العميل. يمكن التراجع عنها بـ [restoreOp].
+  Future<void> deleteOp(OOp op) async {
+    final n = await api.patchCount(op.isSale ? 'sales' : 'payments', 'id=eq.${Uri.encodeQueryComponent(op.id)}', <String, dynamic>{'deleted': true});
+    if (n == 0) {
+      await _after();
+      throw ApiError('op_not_found');
+    }
+    // نُخفيها فورًا من الشاشة ثم نحدّث الأرصدة والسيارات من الخادم
+    _saleRows = _saleRows.where((e) => toS(e['id']) != op.id).toList();
+    _payRows = _payRows.where((e) => toS(e['id']) != op.id).toList();
+    _knownSales.remove(op.id);
+    _rebuild();
+    notifyListeners();
+    await _after();
+  }
+
+  Future<void> restoreOp(OOp op) async {
+    final n = await api.patchCount(op.isSale ? 'sales' : 'payments', 'id=eq.${Uri.encodeQueryComponent(op.id)}', <String, dynamic>{'deleted': false});
+    if (n == 0) throw ApiError('op_not_found');
+    await _after();
+  }
+
   Future<void> saveSettings(Map<String, dynamic> v) async {
     await api.upsert('settings', <Map<String, dynamic>>[
       <String, dynamic>{'k': 'shared', 'v': v},

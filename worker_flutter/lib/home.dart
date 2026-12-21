@@ -88,6 +88,7 @@ class _HomeShellState extends State<HomeShell> {
             child: Column(
               children: <Widget>[
                 PulseStrip(st: st, height: 52),
+                _RemovedBanner(st: st),
                 Expanded(child: body),
               ],
             ),
@@ -128,6 +129,54 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// شريط يظهر حين يحذف المالك عملية (بيعًا أو تحصيلًا) سبق أن سجّلها العامل
+class _RemovedBanner extends StatelessWidget {
+  const _RemovedBanner({required this.st});
+  final AppState st;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: st,
+      builder: (context, _) {
+        final n = st.removedNotes;
+        if (n.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+          child: GlassBox(
+            tint: C.warn,
+            radius: 18,
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(children: <Widget>[
+                  const Icon(Icons.delete_sweep_rounded, color: C.warn, size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(n.length == 1 ? 'حذف المالك عملية' : 'حذف المالك ${n.length} عمليات', style: tx(13.5, w: FontWeight.w700))),
+                ]),
+                const SizedBox(height: 4),
+                for (final t in n.take(4)) Padding(padding: const EdgeInsets.only(top: 2), child: Text(t, style: tx(12, c: C.dim))),
+                if (n.length > 4) Text('و${n.length - 4} أخرى', style: tx(11.5, c: C.faint)),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    onPressed: () {
+                      Hx.tap();
+                      st.clearRemovedNotes();
+                    },
+                    child: Text('حسنًا', style: tx(13.5, c: C.glow, w: FontWeight.w600)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -523,6 +572,7 @@ class _VanTabState extends State<VanTab> {
   Widget _row(AppState st, Product p) {
     final raw = st.vanQty(p.id);
     final cur = raw < 0 ? 0.0 : raw;
+    final boxes = boxText(cur, p.perBox);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Pressable(
@@ -535,30 +585,61 @@ class _VanTabState extends State<VanTab> {
         scale: 0.98,
         child: GlassBox(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              PhotoThumb(path: p.photo, icon: Icons.inventory_2_rounded, color: C.violetL, size: 46, radius: 14),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: tx(14.5, w: FontWeight.w600, h: 1.3)),
-                    if (p.company.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(p.company, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(11.5, c: C.dim))),
+              Row(
+                children: <Widget>[
+                  PhotoThumb(path: p.photo, icon: Icons.inventory_2_rounded, color: C.violetL, size: 46, radius: 14),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: tx(14.5, w: FontWeight.w600, h: 1.3)),
+                        if (p.company.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(p.company, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(11.5, c: C.dim))),
+                        if (!_edit && boxes.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(boxes, style: tx(11.5, c: C.glow, w: FontWeight.w600))),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (_edit)
+                    _stepper(p.id, cur)
+                  else ...<Widget>[
+                    Text(qtyStr(cur), style: tx(22, w: FontWeight.w700, c: cur <= 0 ? C.faint : (cur <= 3 ? C.warn : C.text))),
+                    const SizedBox(width: 4),
+                    Text(p.unit, style: tx(11.5, c: C.dim)),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(width: 8),
-              if (_edit)
-                _stepper(p.id, cur)
-              else ...<Widget>[
-                Text(qtyStr(cur), style: tx(22, w: FontWeight.w700, c: cur <= 0 ? C.faint : (cur <= 3 ? C.warn : C.text))),
-                const SizedBox(width: 4),
-                Text(p.unit, style: tx(11.5, c: C.dim)),
-              ],
+              if (_edit && p.hasBox)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      _boxBtn('+ صندوق (${qtyStr(p.perBox)})', () => _bump(p.id, cur, p.perBox)),
+                      _boxBtn('− صندوق', () => _bump(p.id, cur, -p.perBox)),
+                      if (boxText(parseNum(_c(p.id, cur).text), p.perBox).isNotEmpty) Text(boxText(parseNum(_c(p.id, cur).text), p.perBox), style: tx(11.5, c: C.glow, w: FontWeight.w600)),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _boxBtn(String label, VoidCallback onTap) {
+    return Pressable(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(color: C.violet.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(14), border: Border.all(color: C.violetL)),
+        child: Text(label, style: tx(12, w: FontWeight.w600)),
       ),
     );
   }

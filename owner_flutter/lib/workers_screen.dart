@@ -7,6 +7,7 @@ import 'home.dart';
 import 'launch.dart';
 import 'map_screen.dart';
 import 'omodels.dart';
+import 'ops_ui.dart';
 import 'photo.dart';
 import 'photo_pick.dart';
 import 'state.dart';
@@ -165,6 +166,7 @@ class WorkerScreen extends StatelessWidget {
         final s = st.statusOf(w);
         final l = st.liveOf(w.id);
         final todays = st.salesToday.where((e) => e.workerId == w.id).toList();
+        final todayOps = st.ops.where((o) => o.workerId == w.id && dayKeyOf(o.ts) == todayKey()).toList();
         return ScreenFrame(
           st: st,
           title: w.name,
@@ -241,22 +243,10 @@ class WorkerScreen extends StatelessWidget {
                 const SectionTitle('البلديات المكلّف بها'),
                 Wrap(spacing: 8, runSpacing: 8, children: <Widget>[for (final c in w.communes) Tag(st.communes.nameOf(c), color: st.communes.byIdOrNull(c)?.color ?? C.violetL, icon: Icons.place_rounded)]),
               ],
-              SectionTitle('عمليات اليوم (${todays.length})'),
-              if (todays.isEmpty) Padding(padding: const EdgeInsets.all(12), child: Text('لا مبيعات اليوم بعد.', textAlign: TextAlign.center, style: tx(13, c: C.dim))),
-              for (final e in todays.take(30))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: GlassBox(
-                    radius: 16,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                    child: Row(children: <Widget>[
-                      Expanded(child: Text(st.shopById(e.shopId) == null ? 'محل محذوف' : st.placeName(st.shopById(e.shopId)!), maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(13.5, w: FontWeight.w500))),
-                      Text(clockOf(e.ts), style: tx(11.5, c: C.dim)),
-                      const SizedBox(width: 10),
-                      Text(money(e.total), style: tx(14, w: FontWeight.w700)),
-                    ]),
-                  ),
-                ),
+              SectionTitle('عمليات اليوم (${todayOps.length})'),
+              if (todayOps.isEmpty) Padding(padding: const EdgeInsets.all(12), child: Text('لا عمليات اليوم بعد.', textAlign: TextAlign.center, style: tx(13, c: C.dim))),
+              if (todayOps.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 8), child: Text('اضغط على أي عملية لعرض تفاصيلها أو حذفها إن كانت خاطئة.', style: tx(11.5, c: C.faint))),
+              for (final o in todayOps.take(30)) OpTile(op: o, st: st, showWorker: false),
               const SizedBox(height: 18),
               Pressable(
                 onTap: () => _delete(context, st, w),

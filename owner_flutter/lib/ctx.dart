@@ -37,6 +37,7 @@ String errText(Object e) {
     if (m == 'owner_needs_email_account') return 'سجّل الدخول بالبريد وكلمة السر';
     if (m == 'session_lost' || e.status == 401) return 'انتهت الجلسة. سجّل الدخول من جديد';
     if (m == 'bad_qty' || m == 'bad_items') return 'الكمية غير صالحة';
+    if (m == 'op_not_found') return 'لم أجد هذه العملية (ربما حُذفت من قبل). حدّث الشاشة';
     if (m == 'no_such_worker') return 'العامل غير موجود';
     if (m == 'no_such_product') return 'المنتج غير موجود';
     if (l.contains('bucket not found')) return 'مخزن الصور غير مفعّل. شغّل ملف migrate-004-photos.sql في Supabase';

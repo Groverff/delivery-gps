@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'ctx.dart';
 import 'haptics.dart';
-import 'kinds.dart';
 import 'map_screen.dart';
 import 'omodels.dart';
-import 'photo.dart';
+import 'ops_ui.dart';
 import 'products_screen.dart';
 import 'pulse.dart';
 import 'settings_screen.dart';
@@ -278,10 +277,12 @@ class HomeTab extends StatelessWidget {
               else
                 for (final w in st.workers.take(8)) WorkerCard(w: w, st: st),
               const SectionTitle('آخر العمليات'),
-              if (st.sales.isEmpty)
-                Padding(padding: const EdgeInsets.all(16), child: Text('لا توجد مبيعات في آخر يومين.', textAlign: TextAlign.center, style: tx(13, c: C.dim)))
-              else
-                for (final s in st.sales.take(8)) _saleTile(context, st, s),
+              if (st.ops.isEmpty)
+                Padding(padding: const EdgeInsets.all(16), child: Text('لا توجد عمليات في آخر يومين.', textAlign: TextAlign.center, style: tx(13, c: C.dim)))
+              else ...<Widget>[
+                Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 8), child: Text('اضغط على أي عملية لعرض تفاصيلها أو حذفها إن كانت خاطئة.', style: tx(11.5, c: C.faint))),
+                for (final o in st.ops.take(10)) OpTile(op: o, st: st),
+              ],
             ],
           ),
         );
@@ -320,41 +321,6 @@ class HomeTab extends StatelessWidget {
               const Icon(Icons.chevron_left_rounded, color: C.faint),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _saleTile(BuildContext context, AppState st, OSale s) {
-    final w = st.workerById(s.workerId);
-    final shop = st.shopById(s.shopId);
-    final k = kindOf(shop?.kind ?? 'shop');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: GlassBox(
-        radius: 18,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: <Widget>[
-            PhotoThumb(path: shop?.photo ?? '', icon: k.icon, color: k.color, size: 40, radius: 13),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(shop == null ? 'محل محذوف' : st.placeName(shop), maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(13.5, w: FontWeight.w600)),
-                  Text('${w?.name ?? 'عامل'} • ${clockOf(s.ts)}', style: tx(11.5, c: C.dim)),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                Text(money(s.total), style: tx(15, w: FontWeight.w700)),
-                if (s.total - s.paid > 0.5) Text('متبقّي ${money(s.total - s.paid)}', style: tx(10.5, c: C.warn)),
-              ],
-            ),
-          ],
         ),
       ),
     );

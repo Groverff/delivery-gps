@@ -8,6 +8,7 @@ import 'kinds.dart';
 import 'launch.dart';
 import 'map_screen.dart';
 import 'omodels.dart';
+import 'ops_ui.dart';
 import 'photo.dart';
 import 'photo_pick.dart';
 import 'state.dart';
@@ -196,7 +197,7 @@ class ShopScreen extends StatelessWidget {
         final stores = s.isMall ? st.storesOf(s.id) : <OShop>[];
         final bal = s.isMall ? st.mallBalance(s.id) : st.balanceOf(s.id);
         final w = s.workerId.isEmpty ? null : st.workerById(s.workerId);
-        final sales = st.sales.where((e) => e.shopId == s.id).take(5).toList();
+        final shopOps = st.ops.where((o) => o.shopId == s.id).take(6).toList();
         return ScreenFrame(
           st: st,
           title: s.name,
@@ -253,22 +254,9 @@ class ShopScreen extends StatelessWidget {
                 const SectionTitle('ملاحظات'),
                 Text(s.notes, style: tx(13.5, c: C.dim, h: 1.6)),
               ],
-              if (sales.isNotEmpty) ...<Widget>[
-                const SectionTitle('آخر مبيعاته'),
-                for (final e in sales)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: GlassBox(
-                      radius: 16,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                      child: Row(children: <Widget>[
-                        Expanded(child: Text(st.workerById(e.workerId)?.name ?? 'عامل', style: tx(13.5))),
-                        Text(clockOf(e.ts), style: tx(11.5, c: C.dim)),
-                        const SizedBox(width: 10),
-                        Text(money(e.total), style: tx(14, w: FontWeight.w700)),
-                      ]),
-                    ),
-                  ),
+              if (shopOps.isNotEmpty) ...<Widget>[
+                const SectionTitle('آخر عملياته'),
+                for (final o in shopOps) OpTile(op: o, st: st),
               ],
               const SizedBox(height: 18),
               Pressable(onTap: () => _delete(context, st, s), child: Center(child: Text('حذف', style: tx(13.5, c: C.bad)))),

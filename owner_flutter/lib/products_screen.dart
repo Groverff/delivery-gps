@@ -191,6 +191,7 @@ class ProductScreen extends StatelessWidget {
                 if (p.company.isNotEmpty) Tag(p.company, color: C.violetL, icon: Icons.business_rounded),
                 if (p.cat.isNotEmpty) Tag(p.cat, color: C.dim, icon: Icons.category_rounded),
                 Tag(p.unit, color: C.dim, icon: Icons.straighten_rounded),
+                if (p.hasBox) Tag('الصندوق = ${qtyStr(p.perBox)} ${p.unit}', color: C.violetL, icon: Icons.inventory_rounded),
                 if (p.lowStock) const Tag('قارب على النفاد', color: C.warn, icon: Icons.warning_amber_rounded),
               ]),
               const SizedBox(height: 14),
@@ -244,6 +245,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   late final TextEditingController _cost;
   late final TextEditingController _stock;
   late final TextEditingController _min;
+  late final TextEditingController _perBox;
   late final PhotoDraft _photo;
   bool _busy = false;
 
@@ -261,12 +263,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _cost = TextEditingController(text: _n(p?.cost ?? 0));
     _stock = TextEditingController(text: _n(p?.stock ?? 0));
     _min = TextEditingController(text: _n(p?.min ?? 0));
+    _perBox = TextEditingController(text: _n(p?.perBox ?? 0));
     _photo = PhotoDraft(p?.photo ?? '');
   }
 
   @override
   void dispose() {
-    for (final c in <TextEditingController>[_name, _company, _cat, _unit, _price, _cost, _stock, _min]) {
+    for (final c in <TextEditingController>[_name, _company, _cat, _unit, _price, _cost, _stock, _min, _perBox]) {
       c.dispose();
     }
     super.dispose();
@@ -299,6 +302,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         cost: parseNum(_cost.text),
         stock: parseNum(_stock.text),
         min: parseNum(_min.text),
+        perBox: parseNum(_perBox.text) >= 2 ? parseNum(_perBox.text) : 0,
         photo: path,
         raw: old?.raw ?? kNoRaw,
       );
@@ -340,6 +344,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             const SizedBox(width: 10),
             Expanded(child: Field(ctl: _cost, label: 'سعر التكلفة', icon: Icons.shopping_cart_checkout_rounded, number: true, ltr: true)),
           ]),
+          Field(ctl: _perBox, label: 'عدد القطع في الصندوق (اختياري)', icon: Icons.inventory_rounded, number: true, ltr: true, hint: 'مثلًا 6 — يتيح للعامل البيع بالصندوق'),
           Row(children: <Widget>[
             Expanded(child: Field(ctl: _stock, label: isNew ? 'الكمية في المستودع' : 'المخزون في المستودع', icon: Icons.warehouse_rounded, number: true, ltr: true)),
             const SizedBox(width: 10),

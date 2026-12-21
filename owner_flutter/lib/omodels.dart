@@ -264,6 +264,7 @@ class OProduct {
     this.cost = 0,
     this.stock = 0,
     this.min = 0,
+    this.perBox = 0,
     this.photo = '',
     this.raw = kNoRaw,
   });
@@ -276,9 +277,11 @@ class OProduct {
   final double cost;
   final double stock;
   final double min;
+  final double perBox; // عدد القطع في الصندوق (0 = بلا صندوق)
   final String photo;
   final Map<String, dynamic> raw;
 
+  bool get hasBox => perBox >= 2;
   bool get lowStock => min > 0 && stock <= min;
   double get margin => price > 0 ? (price - cost) / price * 100 : 0;
 
@@ -294,6 +297,7 @@ class OProduct {
       cost: toD(d['cost']),
       stock: toD(d['stock']),
       min: toD(d['min']),
+      perBox: toD(d['perBox']),
       photo: toS(d['photo']),
       raw: d,
     );
@@ -311,6 +315,7 @@ class OProduct {
           'cost': cost,
           'stock': stock,
           'min': min,
+          'perBox': perBox,
           'photo': photo,
         },
         'deleted': false,
@@ -353,18 +358,41 @@ class OSale {
 }
 
 class OPay {
-  OPay({required this.id, required this.ts, required this.workerId, required this.shopId, required this.amount, this.note = ''});
+  OPay({required this.id, required this.ts, required this.workerId, required this.shopId, required this.amount, this.note = '', this.receiptNo = ''});
   final String id;
   final int ts;
   final String workerId;
   final String shopId;
   final double amount;
   final String note;
+  final String receiptNo;
 
   factory OPay.fromRow(Map<String, dynamic> r) {
     final d = r['data'] is Map ? Map<String, dynamic>.from(r['data'] as Map) : <String, dynamic>{};
-    return OPay(id: toS(r['id']), ts: _ms(r['ts']), workerId: toS(r['worker_id']), shopId: toS(r['shop_id']), amount: toD(r['amount']), note: toS(d['note']));
+    return OPay(id: toS(r['id']), ts: _ms(r['ts']), workerId: toS(r['worker_id']), shopId: toS(r['shop_id']), amount: toD(r['amount']), note: toS(d['note']), receiptNo: toS(d['receiptNo']));
   }
+}
+
+/// عملية واحدة كما تظهر في «آخر العمليات»: بيع (وصل تسليم) أو تحصيل (سند قبض)
+class OOp {
+  OOp.sale(OSale s)
+      : isSale = true,
+        sale = s,
+        pay = null;
+  OOp.pay(OPay p)
+      : isSale = false,
+        sale = null,
+        pay = p;
+  final bool isSale;
+  final OSale? sale;
+  final OPay? pay;
+
+  String get id => isSale ? sale!.id : pay!.id;
+  int get ts => isSale ? sale!.ts : pay!.ts;
+  String get workerId => isSale ? sale!.workerId : pay!.workerId;
+  String get shopId => isSale ? sale!.shopId : pay!.shopId;
+  double get amount => isSale ? sale!.total : pay!.amount;
+  String get receiptNo => isSale ? sale!.receiptNo : pay!.receiptNo;
 }
 
 class OLive {

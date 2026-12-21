@@ -49,6 +49,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   List<Map<String, dynamic>> outbox = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> fixQueue = <Map<String, dynamic>>[];
 
+  /// عمليات حذفها المالك (نص جاهز للعرض). تُعرض في شريط أعلى الشاشة حتى يضغط العامل «حسنًا».
+  List<String> removedNotes = <String>[];
+
   /// يزيد عند كل تسليم جديد — لتحريك نبضة الواجهة
   final ValueNotifier<int> pulseKick = ValueNotifier<int>(0);
   final ValueNotifier<Fix?> lastFix = ValueNotifier<Fix?>(null);
@@ -163,6 +166,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _bal = <String, double>{};
     outbox = <Map<String, dynamic>>[];
     fixQueue = <Map<String, dynamic>>[];
+    removedNotes = <String>[];
     prefs.remove('shiftOn');
     await disk.delete('cache');
     await disk.delete('outbox');
@@ -326,6 +330,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } else {
       final ids = srv.map((s) => s.id).toSet();
       final pids = srvP.map((s) => s.id).toSet();
+      // عملية وصلت للخادم سابقًا ثم اختفت من لقطته = حذفها المالك. نُعلم العامل بذلك (آخر 40 يومًا فقط لأن الخادم يرسل 45).
+      final horizon = DateTime.now().millisecondsSinceEpoch - 40 * 86400000;
+      for (final s in sales) {
+        if (!s.pending && s.ts > horizon && !ids.contains(s.id)) {
+          final t = 'وصل ${s.receiptNo.isEmpty ? 'تسليم' : s.receiptNo} — ${money(s.total)} $currency';
+          if (!removedNotes.contains(t)) removedNotes.add(t);
+        }
+      }
+      for (final p in payments) {
+        if (!p.pending && p.ts > horizon && !pids.contains(p.id)) {
+          final t = 'سند ${p.receiptNo.isEmpty ? 'قبض' : p.receiptNo} — ${money(p.amount)} $currency';
+          if (!removedNotes.contains(t)) removedNotes.add(t);
+        }
+      }
       sales = <SaleRec>[...srv, ...pendingS.where((s) => !ids.contains(s.id))];
       payments = <PayRec>[...srvP, ...pendingP.where((s) => !pids.contains(s.id))];
     }
@@ -409,6 +427,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  void clearRemovedNotes() {
+    if (removedNotes.isEmpty) return;
+    removedNotes = <String>[];
+    notifyListeners();
+  }
+
   double vanQty(String pid) {
     var q = _van[pid] ?? 0;
     for (final s in sales) {
@@ -459,8 +483,21 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final id = workerId;
     final tail = id.length > 3 ? id.substring(id.length - 3).toUpperCase() : id.toUpperCase();
     final now = DateTime.now();
-    final n = salesToday.length + paymentsToday.length + 1;
-    return '$tail-${two(now.month)}${two(now.day)}-${two(n)}';
+    final day = '${two(now.month)}${two(now.day)}';
+    // الرقم التالي = أكبر رقم صدر اليوم + 1، حتى لو حُذفت عملية لاحقًا؛ فلا يتكرر رقم وصل أبدًا
+    var n = prefs['rcDay'] == day ? toD(prefs['rcN']).toInt() : 0;
+    final all = <String>[for (final x in sales) x.receiptNo, for (final x in payments) x.receiptNo];
+    for (final r in all) {
+      final i = r.lastIndexOf('-');
+      if (i < 0 || !r.contains('-$day-')) continue;
+      final k = int.tryParse(r.substring(i + 1)) ?? 0;
+      if (k > n) n = k;
+    }
+    n += 1;
+    prefs['rcDay'] = day;
+    prefs['rcN'] = n;
+    unawaited(disk.write('prefs', prefs));
+    return '$tail-$day-${two(n)}';
   }
 
   Fix? get _here => lastFix.value;

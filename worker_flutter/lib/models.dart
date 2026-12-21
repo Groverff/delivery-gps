@@ -93,8 +93,11 @@ class Product {
   final String cat;
   final double price;
   final String photo; // مسار صورة المنتج في مخزن الصور
+  final double perBox; // عدد القطع في الصندوق (0 = بلا صندوق)
 
-  const Product({required this.id, required this.name, this.unit = '', this.company = '', this.cat = '', this.price = 0, this.photo = ''});
+  const Product({required this.id, required this.name, this.unit = '', this.company = '', this.cat = '', this.price = 0, this.photo = '', this.perBox = 0});
+
+  bool get hasBox => perBox >= 2;
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
         id: toS(j['id']),
@@ -104,9 +107,10 @@ class Product {
         cat: toS(j['cat']),
         price: toD(j['price']),
         photo: toS(j['photo']),
+        perBox: toD(j['perBox']),
       );
 
-  Map<String, dynamic> toJson() => <String, dynamic>{'id': id, 'name': name, 'unit': unit, 'company': company, 'cat': cat, 'price': price, 'photo': photo};
+  Map<String, dynamic> toJson() => <String, dynamic>{'id': id, 'name': name, 'unit': unit, 'company': company, 'cat': cat, 'price': price, 'photo': photo, 'perBox': perBox};
 }
 
 class Line {

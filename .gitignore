@@ -1,3 +1,8 @@
 node_modules/
 .DS_Store
 *.apk
+*.p12
+*.pem
+*.jks
+*.keystore
+*.b64

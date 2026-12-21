@@ -53,6 +53,7 @@ class SellScreen extends StatefulWidget {
 class _SellScreenState extends State<SellScreen> {
   final Map<String, double> _qty = <String, double>{};
   final Map<String, double> _price = <String, double>{};
+  final Set<String> _box = <String>{}; // منتجات تُباع الآن بالصندوق (الزر +/− يضيف صندوقًا كاملًا)
   final TextEditingController _paid = TextEditingController();
   bool _paidTouched = false;
   String _q = '';
@@ -246,6 +247,9 @@ class _SellScreenState extends State<SellScreen> {
     final stock = st.vanQty(p.id);
     final unit = _unit(st, p);
     final edited = _price.containsKey(p.id);
+    final boxMode = p.hasBox && _box.contains(p.id);
+    final step = boxMode ? p.perBox : 1.0;
+    final shown = boxMode ? (q / p.perBox).floorToDouble() : q;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: GlassBox(
@@ -286,17 +290,51 @@ class _SellScreenState extends State<SellScreen> {
                       Text('متوفر ${qtyStr(stock)}', style: tx(11, c: C.dim)),
                     ],
                   ),
+                  if (p.hasBox)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: <Widget>[
+                          _seg('قطعة', !boxMode, () => setState(() => _box.remove(p.id))),
+                          _seg('صندوق ×${qtyStr(p.perBox)}', boxMode, () => setState(() => _box.add(p.id))),
+                          if (q > 0)
+                            Text(boxMode ? '= ${qtyStr(q)} قطعة' : (boxText(q, p.perBox).isEmpty ? '' : '= ${boxText(q, p.perBox)}'), style: tx(11, c: C.glow, w: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
-            Pressable(onTap: q > 0 ? () => _change(st, p, -1) : null, child: _round(Icons.remove_rounded, q > 0)),
+            Pressable(onTap: q > 0 ? () => _change(st, p, -step) : null, child: _round(Icons.remove_rounded, q > 0)),
             SizedBox(
               width: 44,
-              child: Text(qtyStr(q), textAlign: TextAlign.center, style: tx(20, w: FontWeight.w800, c: q > 0 ? C.glow : C.faint)),
+              child: Text(qtyStr(shown), textAlign: TextAlign.center, style: tx(20, w: FontWeight.w800, c: q > 0 ? C.glow : C.faint)),
             ),
-            Pressable(onTap: () => _change(st, p, 1), onLongPress: () => _change(st, p, 5), child: _round(Icons.add_rounded, true)),
+            Pressable(onTap: () => _change(st, p, step), onLongPress: () => _change(st, p, step * 5), child: _round(Icons.add_rounded, true)),
           ],
         ),
+      ),
+    );
+  }
+
+  /// زر صغير لاختيار وحدة البيع (قطعة / صندوق)
+  Widget _seg(String label, bool on, VoidCallback onTap) {
+    return Pressable(
+      onTap: () {
+        Hx.tap();
+        onTap();
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: on ? C.violet.withValues(alpha: 0.28) : C.surface2,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: on ? C.violetL : C.line),
+        ),
+        child: Text(label, style: tx(11.5, c: on ? C.text : C.dim, w: on ? FontWeight.w700 : FontWeight.w400)),
       ),
     );
   }

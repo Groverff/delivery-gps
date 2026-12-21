@@ -149,6 +149,12 @@ class OwnerApi {
     await _authed('PATCH', '/rest/v1/$table?$filter', body: values, headers: <String, String>{'Prefer': 'return=minimal'});
   }
 
+  /// مثل patch لكنه يعيد عدد الصفوف التي تغيّرت فعلًا (0 = لا صف مطابق أو لا صلاحية)
+  Future<int> patchCount(String table, String filter, Map<String, dynamic> values) async {
+    final d = await _authed('PATCH', '/rest/v1/$table?$filter', body: values, headers: <String, String>{'Prefer': 'return=representation'});
+    return d is List ? d.length : 0;
+  }
+
   // ───────── الصور (مخزن photos) ─────────
   Future<void> uploadPhoto(String path, Uint8List bytes) async {
     await _authed('POST', '/storage/v1/object/photos/${Uri.encodeFull(path)}', bytes: bytes, headers: <String, String>{'Content-Type': 'image/jpeg', 'x-upsert': 'true', 'Cache-Control': 'max-age=31536000'}, seconds: 60);

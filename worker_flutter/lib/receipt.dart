@@ -2,6 +2,20 @@ import 'models.dart';
 import 'state.dart';
 import 'util.dart';
 
+const List<String> _days = <String>['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+
+/// اسم اليوم بالعربية
+String dayNameAr(DateTime d) => _days[(d.weekday - 1) % 7];
+
+/// السجل التجاري والرقم الجبائي كسطر واحد (من إعدادات المالك)
+String businessIdsOf(Map<String, dynamic> b) {
+  final p = <String>[
+    if (toS(b['rc']).trim().isNotEmpty) 'RC: ${toS(b['rc']).trim()}',
+    if (toS(b['nif']).trim().isNotEmpty) 'NIF: ${toS(b['nif']).trim()}',
+  ];
+  return p.join('     ');
+}
+
 class ReceiptGroup {
   final String company;
   final List<Line> lines;
@@ -24,10 +38,12 @@ class ReceiptData {
   final String business;
   final String businessPhone;
   final String businessAddress;
+  final String businessIds;
   final String worker;
   final String shop;
   final String shopOwner;
   final String shopPhone;
+  final String shopAddress;
   final String commune;
   final String currency;
   final List<ReceiptGroup> groups;
@@ -44,10 +60,12 @@ class ReceiptData {
     required this.business,
     required this.businessPhone,
     required this.businessAddress,
+    required this.businessIds,
     required this.worker,
     required this.shop,
     required this.shopOwner,
     required this.shopPhone,
+    required this.shopAddress,
     required this.commune,
     required this.currency,
     required this.groups,
@@ -59,6 +77,8 @@ class ReceiptData {
   });
 
   double get remaining => (total - paid) < 0 ? 0 : total - paid;
+  int get itemCount => groups.fold<int>(0, (a, g) => a + g.lines.length);
+  double get qtyTotal => groups.fold<double>(0, (a, g) => a + g.lines.fold<double>(0, (b, l) => b + l.qty));
   bool get multiCompany => groups.length > 1;
   String get companies => groups.map((g) => g.company).where((c) => c.isNotEmpty).join('، ');
 }
@@ -88,10 +108,12 @@ ReceiptData receiptForSale(AppState st, SaleRec s) {
     business: toS(b['name']),
     businessPhone: toS(b['phone']),
     businessAddress: toS(b['address']),
+    businessIds: businessIdsOf(b),
     worker: st.workerName,
     shop: st.placeName(shop),
     shopOwner: shop?.owner ?? '',
     shopPhone: shop?.phone ?? '',
+    shopAddress: shop?.address ?? '',
     commune: shop?.commune ?? '',
     currency: st.currency,
     groups: _group(s.lines),
@@ -114,10 +136,12 @@ ReceiptData receiptForPayment(AppState st, PayRec p) {
     business: toS(b['name']),
     businessPhone: toS(b['phone']),
     businessAddress: toS(b['address']),
+    businessIds: businessIdsOf(b),
     worker: st.workerName,
     shop: st.placeName(shop),
     shopOwner: shop?.owner ?? '',
     shopPhone: shop?.phone ?? '',
+    shopAddress: shop?.address ?? '',
     commune: shop?.commune ?? '',
     currency: st.currency,
     groups: <ReceiptGroup>[],
@@ -133,34 +157,43 @@ ReceiptData receiptForPayment(AppState st, PayRec p) {
 String receiptText(ReceiptData r) {
   final sb = StringBuffer();
   final cur = r.currency;
+  const bar = '━━━━━━━━━━━━━━';
   if (r.business.isNotEmpty) sb.writeln('*${r.business}*');
-  sb.writeln(r.isPayment ? '🧾 *سند قبض* رقم ${r.no}' : '🧾 *وصل تسليم* رقم ${r.no}');
-  sb.writeln('📅 ${dmy(r.time)}  ${hhmm(r.time)}');
-  sb.writeln('🏪 المحل: ${r.shop}${r.shopOwner.isEmpty ? '' : ' — ${r.shopOwner}'}');
+  final contact = <String>[if (r.businessAddress.isNotEmpty) r.businessAddress, if (r.businessPhone.isNotEmpty) '☎ ${r.businessPhone}'].join('  •  ');
+  if (contact.isNotEmpty) sb.writeln(contact);
+  if (r.businessIds.isNotEmpty) sb.writeln(r.businessIds);
+  sb.writeln(bar);
+  sb.writeln(r.isPayment ? '🧾 *سند قبض* #${r.no}' : '🧾 *وصل تسليم* #${r.no}');
+  sb.writeln('📅 ${dayNameAr(r.time)} ${dmy(r.time)} • ${hhmm(r.time)}');
+  sb.writeln('🏪 العميل: *${r.shop}*${r.shopOwner.isEmpty ? '' : ' — ${r.shopOwner}'}');
   sb.writeln('👤 المندوب: ${r.worker}');
   if (!r.isPayment) {
+    var n = 0;
     for (final g in r.groups) {
-      sb.writeln('────────────');
+      sb.writeln(bar);
       if (g.company.isNotEmpty) sb.writeln('🏢 *${g.company}*');
       for (final l in g.lines) {
-        sb.writeln('• ${l.name}: ${qtyStr(l.qty)} × ${money(l.price)} = ${money(l.total)}');
+        n++;
+        sb.writeln('$n. ${l.name}');
+        sb.writeln('    ${qtyStr(l.qty)}${l.unit.isEmpty ? '' : ' ${l.unit}'} × ${money(l.price)} = *${money(l.total)}*');
       }
       if (r.multiCompany) sb.writeln('المجموع الجزئي: ${money(g.subtotal)} $cur');
     }
-    sb.writeln('────────────');
-    sb.writeln('*المجموع: ${money(r.total)} $cur*');
+    sb.writeln(bar);
+    sb.writeln('الأصناف: ${r.itemCount} • الكميات: ${qtyStr(r.qtyTotal)}');
+    sb.writeln('💰 *الإجمالي: ${money(r.total)} $cur*');
     sb.writeln('المدفوع: ${money(r.paid)} $cur');
-    if (r.remaining > 0) sb.writeln('المتبقي: ${money(r.remaining)} $cur');
+    sb.writeln(r.remaining > 0.5 ? '⏳ المتبقي: *${money(r.remaining)} $cur*' : '✅ مدفوع بالكامل');
   } else {
-    sb.writeln('────────────');
-    sb.writeln('*المبلغ المستلَم: ${money(r.total)} $cur*');
+    sb.writeln(bar);
+    sb.writeln('💰 *المبلغ المستلَم: ${money(r.total)} $cur*');
   }
   if (r.prevBalance != null && r.newBalance != null) {
+    sb.writeln(bar);
     sb.writeln('الرصيد السابق: ${money(r.prevBalance!)} $cur');
-    sb.writeln('*إجمالي المستحق: ${money(r.newBalance!)} $cur*');
+    sb.writeln(r.isPayment ? '*المتبقي عليه: ${money(r.newBalance!)} $cur*' : '*إجمالي المستحق: ${money(r.newBalance!)} $cur*');
   }
-  sb.writeln();
+  sb.writeln(bar);
   sb.write(r.footer);
-  if (r.businessPhone.isNotEmpty) sb.write('\n☎ ${r.businessPhone}');
   return sb.toString();
 }

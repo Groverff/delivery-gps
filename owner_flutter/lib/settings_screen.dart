@@ -18,6 +18,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _phone;
   late final TextEditingController _address;
   late final TextEditingController _footer;
+  late final TextEditingController _rc;
+  late final TextEditingController _nif;
   late final TextEditingController _cur;
   bool _priceEdit = true;
   bool _busy = false;
@@ -32,13 +34,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _phone = TextEditingController(text: toS(b['phone']));
     _address = TextEditingController(text: toS(b['address']));
     _footer = TextEditingController(text: toS(b['footer']));
+    _rc = TextEditingController(text: toS(b['rc']));
+    _nif = TextEditingController(text: toS(b['nif']));
     _cur = TextEditingController(text: toS(s['currency']).isEmpty ? 'دج' : toS(s['currency']));
     _priceEdit = s['workerPriceEdit'] != false;
   }
 
   @override
   void dispose() {
-    for (final c in <TextEditingController>[_name, _phone, _address, _footer, _cur]) {
+    for (final c in <TextEditingController>[_name, _phone, _address, _footer, _cur, _rc, _nif]) {
       c.dispose();
     }
     super.dispose();
@@ -57,6 +61,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'phone': _phone.text.trim(),
           'address': _address.text.trim(),
           'footer': _footer.text.trim(),
+          'rc': _rc.text.trim(),
+          'nif': _nif.text.trim(),
         },
       };
       await st.saveSettings(next);
@@ -93,6 +99,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Field(ctl: _name, label: 'اسم الشركة', icon: Icons.business_rounded),
           Field(ctl: _phone, label: 'الهاتف', icon: Icons.call_rounded, phone: true, ltr: true),
           Field(ctl: _address, label: 'العنوان', icon: Icons.place_rounded),
+          Row(children: <Widget>[
+            Expanded(child: Field(ctl: _rc, label: 'السجل التجاري RC', icon: Icons.badge_rounded, ltr: true)),
+            const SizedBox(width: 10),
+            Expanded(child: Field(ctl: _nif, label: 'الرقم الجبائي NIF', icon: Icons.numbers_rounded, ltr: true)),
+          ]),
           Field(ctl: _footer, label: 'عبارة أسفل الوصل (مثل: شكرًا لتعاملكم)', icon: Icons.format_quote_rounded),
           Field(ctl: _cur, label: 'العملة', icon: Icons.payments_rounded),
           SwitchListTile(

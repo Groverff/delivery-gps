@@ -63,6 +63,15 @@ String qtyStr(double q) {
   return s;
 }
 
+/// «4 صندوق + 2» لعدد قطع [pieces] وصندوق يحوي [perBox] قطعة. فارغ إن لم تكتمل صندوقًا.
+String boxText(double pieces, double perBox) {
+  if (perBox < 2 || pieces < perBox) return '';
+  final b = (pieces / perBox).floorToDouble();
+  final r = (pieces - b * perBox) * 100;
+  final rest = r.roundToDouble() / 100;
+  return rest == 0 ? '${qtyStr(b)} صندوق' : '${qtyStr(b)} صندوق + ${qtyStr(rest)}';
+}
+
 String distStr(double meters) {
   if (meters < 950) return '${(meters / 10).round() * 10} م';
   final km = meters / 1000;

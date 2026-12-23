@@ -572,7 +572,8 @@ class _VanTabState extends State<VanTab> {
   Widget _row(AppState st, Product p) {
     final raw = st.vanQty(p.id);
     final cur = raw < 0 ? 0.0 : raw;
-    final boxes = boxText(cur, p.perBox);
+    final nb = st.boxOf(p);
+    final boxes = boxText(cur, nb);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Pressable(
@@ -612,7 +613,7 @@ class _VanTabState extends State<VanTab> {
                   ],
                 ],
               ),
-              if (_edit && p.hasBox)
+              if (_edit && nb >= 2)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Wrap(
@@ -620,9 +621,9 @@ class _VanTabState extends State<VanTab> {
                     runSpacing: 6,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: <Widget>[
-                      _boxBtn('+ صندوق (${qtyStr(p.perBox)})', () => _bump(p.id, cur, p.perBox)),
-                      _boxBtn('− صندوق', () => _bump(p.id, cur, -p.perBox)),
-                      if (boxText(parseNum(_c(p.id, cur).text), p.perBox).isNotEmpty) Text(boxText(parseNum(_c(p.id, cur).text), p.perBox), style: tx(11.5, c: C.glow, w: FontWeight.w600)),
+                      _boxBtn('+ صندوق (${qtyStr(nb)})', () => _bump(p.id, cur, nb)),
+                      _boxBtn('− صندوق', () => _bump(p.id, cur, -nb)),
+                      if (boxText(parseNum(_c(p.id, cur).text), nb).isNotEmpty) Text(boxText(parseNum(_c(p.id, cur).text), nb), style: tx(11.5, c: C.glow, w: FontWeight.w600)),
                     ],
                   ),
                 ),
@@ -730,6 +731,17 @@ class HistoryTab extends StatelessWidget {
                     ),
                     if (pending) const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.cloud_upload_outlined, size: 16, color: C.warn)),
                     Text('${money(amount)} ${st.currency}', style: tx(14.5, w: FontWeight.w700)),
+                    if (isSale ? st.canDeleteSale(h.sale!) : st.canDeletePay(h.pay!))
+                      Pressable(
+                        onTap: () => _askDelete(context, st, h),
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          margin: const EdgeInsets.only(right: 4),
+                          alignment: Alignment.center,
+                          child: const Icon(Icons.delete_outline_rounded, size: 21, color: C.dim),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -746,6 +758,37 @@ class HistoryTab extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// يسأل التأكيد ثم يحذف وصلًا أو سند قبض من السجل
+Future<void> _askDelete(BuildContext context, AppState st, _H h) async {
+  final isSale = h.sale != null;
+  final no = isSale ? h.sale!.receiptNo : h.pay!.receiptNo;
+  final amount = isSale ? h.sale!.total : h.pay!.amount;
+  final pending = isSale ? h.sale!.pending : h.pay!.pending;
+  final what = isSale ? 'وصل التسليم' : 'سند القبض';
+  final body = isSale ? 'ترجع الكميات إلى سيارتك ويُعاد حساب دين المحل.' : 'يُعاد حساب دين المحل.';
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: C.surface2,
+      title: Text('حذف $what $no؟', style: tx(16, w: FontWeight.w700)),
+      content: Text('${money(amount)} ${st.currency}\n$body${pending ? '' : '\nيلزم اتصال بالإنترنت، ويصل الحذف للمالك.'}', style: tx(13.5, c: C.dim)),
+      actions: <Widget>[
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('إلغاء', style: tx(14, c: C.dim))),
+        TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('احذف', style: tx(14, c: C.bad, w: FontWeight.w700))),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  try {
+    await st.deleteOp(sale: h.sale, pay: h.pay);
+    Hx.tap();
+    if (context.mounted) toast(context, 'تم الحذف');
+  } catch (e) {
+    Hx.warn();
+    if (context.mounted) toast(context, errText(e), bad: true);
   }
 }
 

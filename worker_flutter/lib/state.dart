@@ -324,6 +324,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final pendingP = payments.where((p) => p.pending).toList();
     final srv = (r['sales'] as List? ?? const <dynamic>[]).whereType<Map>().map((e) => SaleRec.fromJson(Map<String, dynamic>.from(e))).toList();
     final srvP = (r['payments'] as List? ?? const <dynamic>[]).whereType<Map>().map((e) => PayRec.fromJson(Map<String, dynamic>.from(e))).toList();
+    if (!fromCache) {
+      // لقطة قديمة قد تعيد عملية حذفها العامل قبل لحظات؛ نتجاهلها (دقيقتان فقط حتى لا نخفي ما يستعيده المالك)
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      _selfDeleted.removeWhere((k, t) => nowMs - t > 120000);
+      srv.removeWhere((x) => _selfDeleted.containsKey(x.id));
+      srvP.removeWhere((x) => _selfDeleted.containsKey(x.id));
+    }
     if (fromCache) {
       sales = srv;
       payments = srvP;
@@ -425,6 +432,74 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       await _persistCache();
       notifyListeners();
     }
+  }
+
+  // ───────── الصندوق: عدد القطع ─────────
+  /// عدد القطع في صندوق هذا المنتج: ما حدّده المالك، وإلا ما كتبه العامل على هذا الجهاز (0 = غير معروف)
+  double boxOf(Product p) {
+    if (p.hasBox) return p.perBox;
+    final m = prefs['boxN'];
+    if (m is Map) {
+      final v = toD(m[p.id]);
+      if (v >= 2) return v;
+    }
+    return 0;
+  }
+
+  Future<void> setBoxOf(String pid, double n) async {
+    final m = prefs['boxN'] is Map ? Map<String, dynamic>.from(prefs['boxN'] as Map) : <String, dynamic>{};
+    if (n >= 2) {
+      m[pid] = n;
+    } else {
+      m.remove(pid);
+    }
+    await setPref('boxN', m);
+  }
+
+  // ───────── حذف عملية ─────────
+  final Map<String, int> _selfDeleted = <String, int>{};
+
+  /// هل يسمح المالك للعامل بحذف عملياته؟ (الافتراضي نعم)
+  bool get canDelete => settings['workerDelete'] != false;
+
+  static const int _delWindowMs = 24 * 3600 * 1000;
+
+  /// تُحذف العملية التي لم تُرسل بعد دائمًا؛ والمرسلة خلال 24 ساعة إن سمح المالك
+  bool canDeleteSale(SaleRec s) => s.pending || (canDelete && DateTime.now().millisecondsSinceEpoch - s.ts < _delWindowMs);
+  bool canDeletePay(PayRec p) => p.pending || (canDelete && DateTime.now().millisecondsSinceEpoch - p.ts < _delWindowMs);
+
+  /// يحذف وصل تسليم أو سند قبض سجّله العامل. تعود الكميات إلى سيارته ويُعاد حساب الدين.
+  /// المرسل للخادم يحتاج إنترنت؛ وغير المرسل يُحذف محليًا فقط.
+  Future<void> deleteOp({SaleRec? sale, PayRec? pay}) async {
+    if (sale == null && pay == null) return;
+    final id = sale?.id ?? pay!.id;
+    // إن كانت المزامنة جارية قد تكون العملية في طريقها للخادم الآن؛ ننتظر لحظات لنعرف حالتها
+    if (syncing) {
+      for (var i = 0; i < 40 && syncing; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+    }
+    final pending = sale != null ? sale.pending : pay!.pending;
+    if (!pending) {
+      await api.rpc('w_delete_op', <String, dynamic>{'p_kind': sale != null ? 'sale' : 'pay', 'p_id': id});
+      // نُحدّث الكميات والدين فورًا؛ اللقطة التالية من الخادم تؤكدها
+      if (sale != null) {
+        for (final l in sale.lines) {
+          _van[l.pid] = (_van[l.pid] ?? 0) + l.qty;
+        }
+        _bal[sale.shopId] = (_bal[sale.shopId] ?? 0) - (sale.total - sale.paid);
+      } else {
+        _bal[pay!.shopId] = (_bal[pay.shopId] ?? 0) + pay.amount;
+      }
+    }
+    _selfDeleted[id] = DateTime.now().millisecondsSinceEpoch;
+    outbox.removeWhere((o) => (o['k'] == 'sale' || o['k'] == 'pay') && (o['d'] as Map)['id'].toString() == id);
+    sales.removeWhere((x) => x.id == id);
+    payments.removeWhere((x) => x.id == id);
+    await _saveOutbox();
+    await _persistCache();
+    notifyListeners();
+    if (!pending) unawaited(sync());
   }
 
   void clearRemovedNotes() {

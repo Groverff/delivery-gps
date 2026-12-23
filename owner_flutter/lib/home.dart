@@ -143,6 +143,9 @@ class HomeTab extends StatelessWidget {
 
   List<_Alert> _alerts(BuildContext context, AppState st) {
     final out = <_Alert>[];
+    for (final op in st.workerDeleted.take(3)) {
+      out.add(_Alert(Icons.delete_sweep_rounded, C.bad, wdelTitle(st, op), wdelSub(st, op), () => showWorkerDeletedSheet(context, st, op)));
+    }
     for (final w in st.workers) {
       if (!w.active) continue;
       final s = st.statusOf(w);

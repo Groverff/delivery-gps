@@ -256,3 +256,117 @@ class _OpSheetState extends State<_OpSheet> {
     );
   }
 }
+
+// ───────────────────────── عمليات حذفها العامل ─────────────────────────
+String wdelTitle(AppState st, OOp op) {
+  final w = st.workerById(op.workerId);
+  return 'حذف ${w?.name ?? 'العامل'} ${op.isSale ? 'وصل تسليم' : 'سند قبض'}';
+}
+
+String wdelSub(AppState st, OOp op) {
+  final shop = st.shopById(op.shopId);
+  return '${shop == null ? '' : '${st.placeName(shop)} • '}${money(op.amount)} ${st.currency} • اضغط للتفاصيل';
+}
+
+/// تفاصيل عملية حذفها العامل، مع خيار الاسترجاع أو الاكتفاء بالاطّلاع
+Future<void> showWorkerDeletedSheet(BuildContext context, AppState st, OOp op) {
+  return showSheet<void>(context, (ctx) => _WDelSheet(op: op, st: st, host: context));
+}
+
+class _WDelSheet extends StatefulWidget {
+  const _WDelSheet({required this.op, required this.st, required this.host});
+  final OOp op;
+  final AppState st;
+  final BuildContext host;
+
+  @override
+  State<_WDelSheet> createState() => _WDelSheetState();
+}
+
+class _WDelSheetState extends State<_WDelSheet> {
+  bool _busy = false;
+
+  Future<void> _restore() async {
+    final messenger = ScaffoldMessenger.of(widget.host);
+    setState(() => _busy = true);
+    try {
+      await widget.st.restoreWorkerDeleted(widget.op);
+    } catch (e) {
+      if (mounted) setState(() => _busy = false);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(behavior: SnackBarBehavior.floating, backgroundColor: const Color(0xFF7F1D1D), content: Text(errText(e), style: tx(13.5))));
+      return;
+    }
+    Hx.tap();
+    if (mounted) Navigator.of(context).pop();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(behavior: SnackBarBehavior.floating, backgroundColor: C.surface3, content: Text('أُعيدت العملية، وتعود للعامل عند مزامنته', style: tx(13.5))));
+  }
+
+  Future<void> _ack() async {
+    await widget.st.ackWorkerDeleted(widget.op);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Widget _kv(String k, String v, {Color? c}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: <Widget>[
+          Text(k, style: tx(12.5, c: C.dim)),
+          const SizedBox(width: 12),
+          Expanded(child: Text(v, textAlign: TextAlign.end, style: tx(13.5, w: FontWeight.w600, c: c ?? C.text))),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final op = widget.op;
+    final st = widget.st;
+    final w = st.workerById(op.workerId);
+    final shop = st.shopById(op.shopId);
+    final cur = st.currency;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            const Icon(Icons.delete_sweep_rounded, color: C.bad, size: 26),
+            const SizedBox(width: 10),
+            Expanded(child: Text(wdelTitle(st, op), style: tx(18, w: FontWeight.w700))),
+          ],
+        ),
+        const SizedBox(height: 10),
+        GlassBox(
+          radius: 18,
+          tint: C.bad,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Column(
+            children: <Widget>[
+              _kv('العميل', shop == null ? 'محل محذوف' : st.placeName(shop)),
+              _kv('العامل', w?.name ?? 'عامل'),
+              _kv('وقت العملية', opWhen(op.ts)),
+              if (op.receiptNo.isNotEmpty) _kv('رقم الوصل', op.receiptNo),
+              _kv(op.isSale ? 'الإجمالي' : 'المبلغ المحصَّل', '${money(op.amount)} $cur', c: C.warn),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          op.isSale ? 'الكميات رجعت إلى سيارة العامل ودين العميل أُعيد حسابه. إن كان الحذف خاطئًا اضغط «استرجاع».' : 'دين العميل أُعيد حسابه. إن كان الحذف خاطئًا اضغط «استرجاع».',
+          textAlign: TextAlign.center,
+          style: tx(12, c: C.dim, h: 1.5),
+        ),
+        const SizedBox(height: 14),
+        BigButton(icon: Icons.restore_rounded, label: 'استرجاع العملية', busy: _busy, onTap: _restore),
+        const SizedBox(height: 6),
+        TextButton(onPressed: _busy ? null : _ack, child: Text('حسنًا، اطّلعت', style: tx(14, c: C.dim))),
+      ],
+    );
+  }
+}

@@ -52,6 +52,7 @@ class ReceiptData {
   final double? prevBalance;
   final double? newBalance;
   final String footer;
+  final Map<String, double> perBox; // معرّف المنتج ← عدد القطع في صندوقه (إن عُرف)
 
   ReceiptData({
     required this.isPayment,
@@ -74,12 +75,31 @@ class ReceiptData {
     required this.prevBalance,
     required this.newBalance,
     required this.footer,
+    this.perBox = const <String, double>{},
   });
 
   double get remaining => (total - paid) < 0 ? 0 : total - paid;
   int get itemCount => groups.fold<int>(0, (a, g) => a + g.lines.length);
   double get qtyTotal => groups.fold<double>(0, (a, g) => a + g.lines.fold<double>(0, (b, l) => b + l.qty));
   bool get multiCompany => groups.length > 1;
+
+  /// عدد الصناديق الكاملة في الوصل (حسب عدد القطع في صندوق كل منتج)
+  int get fullBoxes {
+    var n = 0;
+    for (final g in groups) {
+      for (final l in g.lines) {
+        final per = perBox[l.pid] ?? 0;
+        if (per >= 2) n += (l.qty / per).floor();
+      }
+    }
+    return n;
+  }
+
+  /// «يعادل 2 صندوق + 3» لسطر كميته تكمل صندوقًا أو أكثر (فارغ غير ذلك)
+  String boxNote(Line l) {
+    final t = boxText(l.qty, perBox[l.pid] ?? 0);
+    return t.isEmpty ? '' : 'يعادل $t';
+  }
   String get companies => groups.map((g) => g.company).where((c) => c.isNotEmpty).join('، ');
 }
 
@@ -95,6 +115,17 @@ List<ReceiptGroup> _group(List<Line> lines) {
     map[k]!.add(l);
   }
   return order.map((k) => ReceiptGroup(k, map[k]!)).toList();
+}
+
+Map<String, double> _boxes(AppState st, List<Line> lines) {
+  final m = <String, double>{};
+  for (final l in lines) {
+    final p = st.productById(l.pid);
+    if (p == null) continue;
+    final n = st.boxOf(p);
+    if (n >= 2) m[l.pid] = n;
+  }
+  return m;
 }
 
 ReceiptData receiptForSale(AppState st, SaleRec s) {
@@ -122,6 +153,7 @@ ReceiptData receiptForSale(AppState st, SaleRec s) {
     prevBalance: prev,
     newBalance: prev == null ? null : prev + s.total - s.paid,
     footer: toS(b['footer']).isEmpty ? 'شكرًا لثقتكم' : toS(b['footer']),
+    perBox: _boxes(st, s.lines),
   );
 }
 
@@ -176,11 +208,13 @@ String receiptText(ReceiptData r) {
         n++;
         sb.writeln('$n. ${l.name}');
         sb.writeln('    ${qtyStr(l.qty)}${l.unit.isEmpty ? '' : ' ${l.unit}'} × ${money(l.price)} = *${money(l.total)}*');
+        final bn = r.boxNote(l);
+        if (bn.isNotEmpty) sb.writeln('    ($bn)');
       }
       if (r.multiCompany) sb.writeln('المجموع الجزئي: ${money(g.subtotal)} $cur');
     }
     sb.writeln(bar);
-    sb.writeln('الأصناف: ${r.itemCount} • الكميات: ${qtyStr(r.qtyTotal)}');
+    sb.writeln('الأصناف: ${r.itemCount} • الكميات: ${qtyStr(r.qtyTotal)}${r.fullBoxes > 0 ? ' • الصناديق: ${r.fullBoxes}' : ''}');
     sb.writeln('💰 *الإجمالي: ${money(r.total)} $cur*');
     sb.writeln('المدفوع: ${money(r.paid)} $cur');
     sb.writeln(r.remaining > 0.5 ? '⏳ المتبقي: *${money(r.remaining)} $cur*' : '✅ مدفوع بالكامل');

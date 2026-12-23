@@ -22,6 +22,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _nif;
   late final TextEditingController _cur;
   bool _priceEdit = true;
+  bool _workerDelete = true;
   bool _busy = false;
   bool _loadingCommunes = false;
 
@@ -38,6 +39,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _nif = TextEditingController(text: toS(b['nif']));
     _cur = TextEditingController(text: toS(s['currency']).isEmpty ? 'دج' : toS(s['currency']));
     _priceEdit = s['workerPriceEdit'] != false;
+    _workerDelete = s['workerDelete'] != false;
   }
 
   @override
@@ -56,6 +58,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ...st.settings,
         'currency': _cur.text.trim().isEmpty ? 'دج' : _cur.text.trim(),
         'workerPriceEdit': _priceEdit,
+        'workerDelete': _workerDelete,
         'business': <String, dynamic>{
           'name': _name.text.trim(),
           'phone': _phone.text.trim(),
@@ -111,6 +114,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onChanged: (v) => setState(() => _priceEdit = v),
             contentPadding: EdgeInsets.zero,
             title: Text('يسمح للعامل بتعديل السعر عند البيع', style: tx(14.5)),
+          ),
+          SwitchListTile(
+            value: _workerDelete,
+            onChanged: (v) => setState(() => _workerDelete = v),
+            contentPadding: EdgeInsets.zero,
+            title: Text('يسمح للعامل بحذف عملياته (خلال 24 ساعة)', style: tx(14.5)),
+            subtitle: Text('عند حذفه لعملية يصلك تنبيه ويمكنك استرجاعها', style: tx(11.5, c: C.dim)),
           ),
           const SizedBox(height: 10),
           BigButton(icon: Icons.check_rounded, label: 'حفظ الإعدادات', busy: _busy, onTap: _save),

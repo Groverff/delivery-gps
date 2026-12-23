@@ -322,7 +322,8 @@ begin
     'settings', jsonb_build_object(
       'currency', coalesce(st ->> 'currency', 'دج'),
       'business', coalesce(st -> 'business', '{}'::jsonb),
-      'workerPriceEdit', coalesce((st ->> 'workerPriceEdit')::boolean, true)
+      'workerPriceEdit', coalesce((st ->> 'workerPriceEdit')::boolean, true),
+      'workerDelete', coalesce((st ->> 'workerDelete')::boolean, true)
     ),
     'products', prods_j,
     'shops', shops_j,
@@ -641,6 +642,35 @@ begin
   return jsonb_build_object('van', public.van_apply(p_worker, p_items, p_op, false));
 end $$;
 
+-- ---------- العامل: حذف عملية سجّلها (بيع أو تحصيل) ----------
+-- خلال 24 ساعة من وقتها، وإن لم يمنع المالك ذلك (settings.workerDelete = false).
+-- حذف ناعم: يبقى الصف بعلامة deleted ويُسجَّل في data من حذفه ومتى، ليراه المالك ويستعيده.
+create or replace function public.w_delete_op(p_kind text, p_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  w public.workers := public.cur_worker();
+  now_ms bigint := (extract(epoch from now()) * 1000)::bigint;
+  allowed boolean := coalesce((select (v ->> 'workerDelete')::boolean from public.settings where k = 'shared'), true);
+  r record;
+begin
+  if p_kind is null or p_kind not in ('sale', 'pay') then raise exception 'bad_kind'; end if;
+  if p_kind = 'sale' then
+    select id, ts, deleted into r from public.sales where id = p_id and worker_id = w.id;
+  else
+    select id, ts, deleted into r from public.payments where id = p_id and worker_id = w.id;
+  end if;
+  if not found then raise exception 'op_not_found'; end if;
+  if r.deleted then return jsonb_build_object('ok', true); end if;   -- تكرار الطلب يُعدّ ناجحًا
+  if not allowed then raise exception 'delete_disabled'; end if;
+  if now_ms - r.ts > 86400000 then raise exception 'too_old'; end if;
+  if p_kind = 'sale' then
+    update public.sales set deleted = true, data = data || jsonb_build_object('deletedBy', 'worker', 'deletedAt', now_ms) where id = p_id;
+  else
+    update public.payments set deleted = true, data = data || jsonb_build_object('deletedBy', 'worker', 'deletedAt', now_ms) where id = p_id;
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
 -- ---------- الصلاحيات على الدوال ----------
 do $$
 declare f text;
@@ -648,7 +678,7 @@ begin
   foreach f in array array[
     'new_code()', 'touch()', 'is_owner()', 'claim_owner()', 'rotate_worker_code(text)', 'claim_worker(text)',
     'cur_worker()', 'alg_day(bigint)', 'van_of(text)', 'strip_cost(jsonb)', 'w_bootstrap()', 'w_push_sales(jsonb)',
-    'w_push_payments(jsonb)', 'w_push_fixes(jsonb)', 'w_set_task(text,text,text)', 'w_shift(boolean,bigint)', 'w_upsert_shop(jsonb)', 'o_tracks(text,jsonb)', 'o_balances()', 'o_vans()', 'o_move_van(text,text,numeric,text,text)', 'van_apply(text,jsonb,text,boolean)', 'w_set_van(jsonb,text)', 'o_set_van(text,jsonb,text)'
+    'w_push_payments(jsonb)', 'w_push_fixes(jsonb)', 'w_set_task(text,text,text)', 'w_shift(boolean,bigint)', 'w_upsert_shop(jsonb)', 'o_tracks(text,jsonb)', 'o_balances()', 'o_vans()', 'o_move_van(text,text,numeric,text,text)', 'van_apply(text,jsonb,text,boolean)', 'w_set_van(jsonb,text)', 'o_set_van(text,jsonb,text)', 'w_delete_op(text,text)'
   ] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
   end loop;
@@ -664,6 +694,7 @@ grant execute on function public.o_vans() to authenticated;
 grant execute on function public.o_move_van(text, text, numeric, text, text) to authenticated;
 grant execute on function public.w_set_van(jsonb, text) to authenticated;
 grant execute on function public.o_set_van(text, jsonb, text) to authenticated;
+grant execute on function public.w_delete_op(text, text) to authenticated;
 grant execute on function public.claim_worker(text) to authenticated;
 grant execute on function public.w_bootstrap() to authenticated;
 grant execute on function public.w_push_sales(jsonb) to authenticated;

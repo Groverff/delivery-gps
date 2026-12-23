@@ -50,6 +50,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Set<String> _knownSales = <String>{};
   bool _firstActivity = true;
 
+  /// عمليات حذفها العامل بنفسه ولم يطّلع عليها المالك بعد (تظهر تنبيهًا في الرئيسية)
+  List<OOp> workerDeleted = <OOp>[];
+  final Map<String, Map<String, dynamic>> _wdelData = <String, Map<String, dynamic>>{};
+  Set<String> _wdelSeen = <String>{};
+
   /// يزيد عند وصول عملية بيع جديدة — لتحريك نبضة الواجهة
   final ValueNotifier<int> pulseKick = ValueNotifier<int>(0);
 
@@ -64,6 +69,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       email = toS(p['email']);
       _uid = toS(p['uid']);
     }
+    final ws = await disk.read('owdel');
+    if (ws is Map && ws['seen'] is List) _wdelSeen = (ws['seen'] as List).map((e) => toS(e)).toSet();
     Session? s;
     final sj = await disk.read('osession');
     if (sj is Map) s = Session.fromJson(Map<String, dynamic>.from(sj));
@@ -163,6 +170,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     settings = <String, dynamic>{};
     _firstActivity = true;
     _knownSales = <String>{};
+    workerDeleted = <OOp>[];
+    _wdelData.clear();
+    _wdelSeen = <String>{};
     _rebuild();
   }
 
@@ -307,6 +317,38 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _knownSales = ids;
     _saleRows = s;
     _payRows = p;
+    await _pullWorkerDeleted(from);
+  }
+
+  /// عمليات حذفها العامل بنفسه (علامتها data.deletedBy = worker). فشل هذا الجلب لا يوقف المزامنة.
+  Future<void> _pullWorkerDeleted(int from) async {
+    try {
+      final ds = await api.select('sales', 'select=id,ts,worker_id,shop_id,total,paid,data&deleted=eq.true&ts=gte.$from&order=ts.desc&limit=80');
+      final dp = await api.select('payments', 'select=id,ts,worker_id,shop_id,amount,data&deleted=eq.true&ts=gte.$from&order=ts.desc&limit=80');
+      final out = <OOp>[];
+      final raw = <String, Map<String, dynamic>>{};
+      for (final r in ds) {
+        final d = r['data'] is Map ? Map<String, dynamic>.from(r['data'] as Map) : <String, dynamic>{};
+        final id = toS(r['id']);
+        if (toS(d['deletedBy']) != 'worker' || _wdelSeen.contains(id)) continue;
+        raw[id] = d;
+        out.add(OOp.sale(OSale.fromRow(r)));
+      }
+      for (final r in dp) {
+        final d = r['data'] is Map ? Map<String, dynamic>.from(r['data'] as Map) : <String, dynamic>{};
+        final id = toS(r['id']);
+        if (toS(d['deletedBy']) != 'worker' || _wdelSeen.contains(id)) continue;
+        raw[id] = d;
+        out.add(OOp.pay(OPay.fromRow(r)));
+      }
+      out.sort((a, b) => b.ts.compareTo(a.ts));
+      workerDeleted = out;
+      _wdelData
+        ..clear()
+        ..addAll(raw);
+    } catch (_) {
+      // نُبقي ما عرفناه سابقًا
+    }
   }
 
   Future<void> _pullLive() async {
@@ -481,6 +523,27 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> restoreOp(OOp op) async {
     final n = await api.patchCount(op.isSale ? 'sales' : 'payments', 'id=eq.${Uri.encodeQueryComponent(op.id)}', <String, dynamic>{'deleted': false});
     if (n == 0) throw ApiError('op_not_found');
+    await _after();
+  }
+
+  /// المالك اطّلع على حذف العامل لهذه العملية: يختفي التنبيه ولا يعود
+  Future<void> ackWorkerDeleted(OOp op) async {
+    _wdelSeen.add(op.id);
+    workerDeleted = workerDeleted.where((e) => e.id != op.id).toList();
+    await disk.write('owdel', <String, dynamic>{'seen': _wdelSeen.toList()});
+    notifyListeners();
+  }
+
+  /// يُعيد عملية حذفها العامل ويمسح علامة «حذفها العامل». تعود للعامل عند مزامنته.
+  Future<void> restoreWorkerDeleted(OOp op) async {
+    final d = Map<String, dynamic>.from(_wdelData[op.id] ?? <String, dynamic>{});
+    d.remove('deletedBy');
+    d.remove('deletedAt');
+    final n = await api.patchCount(op.isSale ? 'sales' : 'payments', 'id=eq.${Uri.encodeQueryComponent(op.id)}', <String, dynamic>{'deleted': false, 'data': d});
+    if (n == 0) throw ApiError('op_not_found');
+    workerDeleted = workerDeleted.where((e) => e.id != op.id).toList();
+    _wdelData.remove(op.id);
+    notifyListeners();
     await _after();
   }
 

@@ -31,6 +31,12 @@ String errText(Object e) {
       case 'not_a_worker':
       case 'session_lost':
         return 'انتهى ربط الجهاز. أدخل الرمز من جديد';
+      case 'delete_disabled':
+        return 'المالك لا يسمح للعمال بحذف العمليات';
+      case 'too_old':
+        return 'لا يمكن حذف عملية مرّ عليها أكثر من 24 ساعة. اطلب من المالك';
+      case 'op_not_found':
+        return 'لم أجد هذه العملية';
       case 'not_allowed':
         return 'هذا المنتج غير مخصّص لك';
       case 'bad_qty':

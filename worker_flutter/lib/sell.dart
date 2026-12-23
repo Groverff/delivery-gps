@@ -247,9 +247,10 @@ class _SellScreenState extends State<SellScreen> {
     final stock = st.vanQty(p.id);
     final unit = _unit(st, p);
     final edited = _price.containsKey(p.id);
-    final boxMode = p.hasBox && _box.contains(p.id);
-    final step = boxMode ? p.perBox : 1.0;
-    final shown = boxMode ? (q / p.perBox).floorToDouble() : q;
+    final nb = st.boxOf(p); // عدد القطع في الصندوق (0 = غير معروف بعد)
+    final boxMode = nb >= 2 && _box.contains(p.id);
+    final step = boxMode ? nb : 1.0;
+    final shown = boxMode ? (q / nb).floorToDouble() : q;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: GlassBox(
@@ -275,7 +276,10 @@ class _SellScreenState extends State<SellScreen> {
                 children: <Widget>[
                   Text(p.name, style: tx(14.5, w: FontWeight.w600)),
                   const SizedBox(height: 4),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: <Widget>[
                       Pressable(
                         onTap: st.priceEditable
@@ -286,25 +290,30 @@ class _SellScreenState extends State<SellScreen> {
                             : null,
                         child: Tag('${money(unit)} ${st.currency}', color: edited ? C.warn : C.violetL, icon: st.priceEditable ? Icons.edit_rounded : null),
                       ),
-                      const SizedBox(width: 8),
-                      Text('متوفر ${qtyStr(stock)}', style: tx(11, c: C.dim)),
+                      Text('متوفر ${qtyStr(stock)}${nb >= 2 && boxText(stock, nb).isNotEmpty ? ' (${boxText(stock, nb)})' : ''}', style: tx(11, c: C.dim)),
                     ],
                   ),
-                  if (p.hasBox)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: <Widget>[
-                          _seg('قطعة', !boxMode, () => setState(() => _box.remove(p.id))),
-                          _seg('صندوق ×${qtyStr(p.perBox)}', boxMode, () => setState(() => _box.add(p.id))),
-                          if (q > 0)
-                            Text(boxMode ? '= ${qtyStr(q)} قطعة' : (boxText(q, p.perBox).isEmpty ? '' : '= ${boxText(q, p.perBox)}'), style: tx(11, c: C.glow, w: FontWeight.w600)),
-                        ],
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        _seg('قطعة', !boxMode, () => setState(() => _box.remove(p.id))),
+                        _seg(nb >= 2 ? 'صندوق ×${qtyStr(nb)}' : 'صندوق', boxMode, () async {
+                          if (nb < 2) {
+                            final ok = await _askBox(st, p);
+                            if (!ok) return;
+                          }
+                          setState(() => _box.add(p.id));
+                        }),
+                        // عدد القطع كتبه العامل بنفسه (لم يحدّده المالك): يمكنه تعديله
+                        if (nb >= 2 && !p.hasBox) Pressable(onTap: () => _askBox(st, p), child: const Icon(Icons.edit_rounded, size: 16, color: C.dim)),
+                        if (q > 0 && nb >= 2) Text(boxMode ? '= ${qtyStr(q)} قطعة' : (boxText(q, nb).isEmpty ? '' : '= ${boxText(q, nb)}'), style: tx(11, c: C.glow, w: FontWeight.w600)),
+                      ],
                     ),
+                  ),
                 ],
               ),
             ),
@@ -318,6 +327,20 @@ class _SellScreenState extends State<SellScreen> {
         ),
       ),
     );
+  }
+
+  /// يسأل: كم قطعة في صندوق هذا المنتج؟ ويحفظها على هذا الجهاز. true إن أُدخل رقم صالح.
+  Future<bool> _askBox(AppState st, Product p) async {
+    final cur = st.boxOf(p);
+    final v = await _askNumber(context, 'كم قطعة في صندوق ${p.name}؟', cur >= 2 ? cur : 12);
+    if (v == null) return false;
+    if (v < 2) {
+      if (mounted) toast(context, 'اكتب عدد القطع في الصندوق (2 أو أكثر)', bad: true);
+      return false;
+    }
+    await st.setBoxOf(p.id, v.roundToDouble());
+    if (mounted) setState(() {});
+    return true;
   }
 
   /// زر صغير لاختيار وحدة البيع (قطعة / صندوق)

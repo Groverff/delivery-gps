@@ -14,6 +14,7 @@ import 'util.dart';
 const Color _ink = Colors.black;
 const Color _paper = Colors.white;
 const Color _tint = Color(0xFFEDEDED); // يظهر على الشاشة ويُطبع أبيض
+const Color _zebra = Color(0xFFF3F3F3); // الصفوف المتناوبة في الجدول
 
 class _Cell {
   final String text;
@@ -149,27 +150,92 @@ class _Lay {
     return h;
   }
 
-  /// جدول مفتاح/قيمة داخل إطار: عمود التسمية يمينًا، وفواصل رفيعة بين الصفوف.
-  /// [valueLeft] = القيمة ملاصقة للحافة اليسرى (للأرقام)، وإلا ملاصقة للتسمية.
-  void kvBox(List<_KV> rows, double pad, double inner, double k, {double labelRatio = 0.27, bool valueLeft = false}) {
+  /// صفّ جدول بحشوة عمودية وخلفية اختيارية (للصفوف المتناوبة)
+  double zrow(List<_Cell> cells, double padV, {Color? bg, required double bgX, required double bgW, double radius = 5}) {
+    var h = 0.0;
+    final tps = <TextPainter>[];
+    for (final c in cells) {
+      final tp = _tp(c);
+      tps.add(tp);
+      h = math.max(h, tp.height);
+    }
+    final total = h + padV * 2;
+    if (canvas != null) {
+      if (bg != null) fillBox(bgX, y, bgW, total, color: bg, radius: radius);
+      for (var i = 0; i < cells.length; i++) {
+        tps[i].paint(canvas!, Offset(cells[i].x, y + padV));
+      }
+    }
+    y += total;
+    return total;
+  }
+
+  /// شبكة بيانات داخل إطار: في كل صفّ خلية أو أكثر، التسمية صغيرة فوق القيمة، والخلية الأولى يمينًا.
+  void grid(List<List<_KV>> rows, double pad, double inner, double k) {
     if (rows.isEmpty) return;
     final top = y;
-    final labelW = inner * labelRatio;
-    final px = 8 * k;
-    final xLabel = pad + inner - labelW;
-    for (var i = 0; i < rows.length; i++) {
-      final r = rows[i];
-      y += 4 * k;
-      row(<_Cell>[
-        _Cell(r.label, xLabel, labelW - px, size: 12 * k, bold: false),
-        _Cell(r.value, pad + px, inner - labelW - px * 1.6, align: valueLeft ? TextAlign.left : TextAlign.right, dir: r.ltr ? TextDirection.ltr : TextDirection.rtl, bold: r.bold, size: r.size * k),
-      ], gap: 4 * k);
-      if (i < rows.length - 1) dots(pad + 4 * k, after: 0);
+    final ph = 9 * k;
+    final pv = 5 * k;
+    for (var ri = 0; ri < rows.length; ri++) {
+      final cells = rows[ri];
+      final cw = inner / cells.length;
+      final rowTop = y;
+      final lts = <TextPainter>[];
+      final vts = <TextPainter>[];
+      var h = 0.0;
+      for (var ci = 0; ci < cells.length; ci++) {
+        final c = cells[ci];
+        final x = pad + inner - cw * (ci + 1);
+        final lt = _tp(_Cell(c.label, x + ph, cw - ph * 2, size: 10.5 * k));
+        final vt = _tp(_Cell(c.value, x + ph, cw - ph * 2, dir: c.ltr ? TextDirection.ltr : TextDirection.rtl, bold: c.bold, size: c.size * k));
+        lts.add(lt);
+        vts.add(vt);
+        h = math.max(h, lt.height + vt.height);
+      }
+      final rowH = h + pv * 2;
+      if (canvas != null) {
+        for (var ci = 0; ci < cells.length; ci++) {
+          final x = pad + inner - cw * (ci + 1);
+          lts[ci].paint(canvas!, Offset(x + ph, rowTop + pv));
+          vts[ci].paint(canvas!, Offset(x + ph, rowTop + pv + lts[ci].height));
+          if (ci > 0) vline(x + cw, rowTop, rowTop + rowH, thick: 1.1 * k);
+        }
+      }
+      y = rowTop + rowH;
+      if (ri < rows.length - 1) dots(pad + 4 * k, after: 0);
     }
-    final bottom = y;
-    strokeBox(pad, top, inner, bottom - top, thick: 1.6 * k, radius: 9 * k);
-    if (!valueLeft) vline(xLabel, top, bottom, thick: 1.1 * k);
-    y = bottom + 8 * k;
+    strokeBox(pad, top, inner, y - top, thick: 1.6 * k, radius: 9 * k);
+    y += 8 * k;
+  }
+
+  /// شريط إحصاءات: خلايا متساوية، القيمة كبيرة فوق التسمية، وفواصل عمودية.
+  void stats(List<List<String>> items, double pad, double inner, double k) {
+    if (items.isEmpty) return;
+    final top = y;
+    final cw = inner / items.length;
+    final pv = 6 * k;
+    final vts = <TextPainter>[];
+    final lts = <TextPainter>[];
+    var h = 0.0;
+    for (var i = 0; i < items.length; i++) {
+      final x = pad + inner - cw * (i + 1);
+      final vt = _tp(_Cell(items[i][0], x, cw, align: TextAlign.center, dir: TextDirection.ltr, bold: true, size: 17 * k));
+      final lt = _tp(_Cell(items[i][1], x, cw, align: TextAlign.center, size: 10 * k));
+      vts.add(vt);
+      lts.add(lt);
+      h = math.max(h, vt.height + lt.height);
+    }
+    final bh = h + pv * 2;
+    if (canvas != null) {
+      for (var i = 0; i < items.length; i++) {
+        final x = pad + inner - cw * (i + 1);
+        vts[i].paint(canvas!, Offset(x, top + pv));
+        lts[i].paint(canvas!, Offset(x, top + pv + vts[i].height));
+        if (i > 0) vline(x + cw, top + 5 * k, top + bh - 5 * k, thick: 1.1 * k);
+      }
+    }
+    strokeBox(pad, top, inner, bh, thick: 1.6 * k, radius: 9 * k);
+    y = top + bh + 9 * k;
   }
 }
 
@@ -196,15 +262,24 @@ void _draw(_Lay l, ReceiptData r) {
   l.bar(r.isPayment ? 'سند قبض' : 'وصل تسليم', pad, inner, size: fs(21), padV: fs(7), radius: fs(9), sub: r.isPayment ? 'REÇU DE PAIEMENT' : 'BON DE LIVRAISON', subSize: fs(10));
   l.space(fs(9));
 
-  // ── بيانات الوصل والزبون
-  l.kvBox(<_KV>[
-    _KV('رقم الوصل', '#${r.no}', bold: true, ltr: true, size: 15),
-    _KV('التاريخ', '${dayNameAr(r.time)}  ${dmy(r.time)}  •  ${hhmm(r.time)}', bold: true, size: 13),
-    _KV('العميل', r.shop, bold: true, size: 15),
-    if (r.shopOwner.isNotEmpty) _KV('صاحب المحل', r.shopOwner),
-    if (r.shopPhone.isNotEmpty) _KV('هاتفه', r.shopPhone, ltr: true),
-    if (r.shopAddress.isNotEmpty) _KV('العنوان', r.shopAddress, size: 12.5),
-    _KV('المندوب', r.worker, bold: true),
+  // ── بيانات الوصل والعميل (شبكة: التسمية صغيرة فوق القيمة)
+  final clientCells = <_KV>[
+    if (r.shopOwner.isNotEmpty) _KV('صاحب المحل', r.shopOwner, bold: true, size: 13.5),
+    if (r.shopPhone.isNotEmpty) _KV('هاتف العميل', r.shopPhone, bold: true, ltr: true, size: 13.5),
+  ];
+  final workerCells = <_KV>[
+    _KV('المندوب', r.worker, bold: true, size: 13.5),
+    if (r.commune.isNotEmpty) _KV('البلدية', r.commune, bold: true, size: 13.5),
+  ];
+  l.grid(<List<_KV>>[
+    <_KV>[
+      _KV('رقم الوصل', '#${r.no}', bold: true, ltr: true, size: 15),
+      _KV('التاريخ • ${dayNameAr(r.time)}', '${dmy(r.time)}   ${hhmm(r.time)}', bold: true, ltr: true, size: 14),
+    ],
+    <_KV>[_KV('العميل', r.shop, bold: true, size: 17)],
+    if (clientCells.isNotEmpty) clientCells,
+    if (r.shopAddress.isNotEmpty) <_KV>[_KV('العنوان', r.shopAddress, size: 13)],
+    workerCells,
   ], pad, inner, k);
   l.space(fs(3));
 
@@ -236,18 +311,25 @@ void _draw(_Lay l, ReceiptData r) {
         _Cell('السعر', xPr, prW, align: TextAlign.center, bold: true, size: fs(11.5), color: _paper),
         _Cell('المجموع', xTot + fs(4), totW - fs(4), align: TextAlign.left, bold: true, size: fs(11.5), color: _paper),
       ], hh);
-      l.space(fs(5));
+      l.space(fs(3));
       for (var i = 0; i < g.lines.length; i++) {
         final ln = g.lines[i];
         n++;
-        l.row(<_Cell>[
-          _Cell('$n', xIdx, idxW, align: TextAlign.center, dir: TextDirection.ltr, size: fs(12), bold: true),
-          _Cell(ln.name, xName, nameW - fs(4), size: fs(13.5), bold: true),
-          _Cell(qtyStr(ln.qty), xQty, qtyW, align: TextAlign.center, dir: TextDirection.ltr, size: fs(15), bold: true, sub: ln.unit, subSize: fs(9.5)),
-          _Cell(money(ln.price), xPr, prW, align: TextAlign.center, dir: TextDirection.ltr, size: fs(12.5)),
-          _Cell(money(ln.total), xTot + fs(4), totW - fs(4), align: TextAlign.left, dir: TextDirection.ltr, size: fs(14), bold: true),
-        ], gap: fs(5));
-        if (i < g.lines.length - 1) l.dots(pad, after: fs(5));
+        l.zrow(
+          <_Cell>[
+            _Cell('$n', xIdx, idxW, align: TextAlign.center, dir: TextDirection.ltr, size: fs(12), bold: true),
+            _Cell(ln.name, xName, nameW - fs(4), size: fs(13.5), bold: true, sub: r.boxNote(ln), subSize: fs(10)),
+            _Cell(qtyStr(ln.qty), xQty, qtyW, align: TextAlign.center, dir: TextDirection.ltr, size: fs(15), bold: true, sub: ln.unit, subSize: fs(9.5)),
+            _Cell(money(ln.price), xPr, prW, align: TextAlign.center, dir: TextDirection.ltr, size: fs(12.5)),
+            _Cell(money(ln.total), xTot + fs(4), totW - fs(4), align: TextAlign.left, dir: TextDirection.ltr, size: fs(14), bold: true),
+          ],
+          fs(5),
+          bg: i.isOdd ? _zebra : null,
+          bgX: pad,
+          bgW: inner,
+          radius: fs(5),
+        );
+        if (i < g.lines.length - 1) l.dots(pad, thick: fs(0.9), after: 0);
       }
       if (r.multiCompany) {
         l.solid(pad, thick: fs(1.2), after: fs(5));
@@ -258,11 +340,15 @@ void _draw(_Lay l, ReceiptData r) {
       }
       l.space(fs(8));
     }
-    l.solid(pad, thick: fs(1.6), after: fs(6));
-    l.row(<_Cell>[_Cell('عدد الأصناف: ${r.itemCount}     •     إجمالي الكميات: ${qtyStr(r.qtyTotal)}', pad, inner, align: TextAlign.center, size: fs(11.5))], gap: fs(7));
+    l.solid(pad, thick: fs(1.6), after: fs(8));
+    l.stats(<List<String>>[
+      <String>['${r.itemCount}', 'عدد الأصناف'],
+      <String>[qtyStr(r.qtyTotal), 'إجمالي الكميات'],
+      if (r.fullBoxes > 0) <String>['${r.fullBoxes}', 'صناديق كاملة'],
+    ], pad, inner, k);
   }
 
-  // ── الإجمالي (شريط داكن كبير)
+  // ── الإجمالي (شريط داكن كبير) — بالأرقام
   final topTotal = l.y;
   final label = r.isPayment ? 'المبلغ المستلَم' : 'الإجمالي';
   final labelTp = l._tp(_Cell('$label (${r.currency})', pad + inner * 0.5, inner * 0.5 - fs(12), bold: true, size: fs(15), color: _paper));
@@ -273,14 +359,16 @@ void _draw(_Lay l, ReceiptData r) {
     labelTp.paint(l.canvas!, Offset(pad + inner * 0.5, topTotal + (bh - labelTp.height) / 2));
     amountTp.paint(l.canvas!, Offset(pad + fs(12), topTotal + (bh - amountTp.height) / 2));
   }
-  l.y = topTotal + bh + fs(8);
+  l.y = topTotal + bh + fs(9);
 
   // ── المدفوع والمتبقي
   if (!r.isPayment) {
-    l.kvBox(<_KV>[
-      _KV('المدفوع', '${money(r.paid)} ${r.currency}', ltr: true, bold: true, size: 14.5),
-      if (r.remaining > 0.5) _KV('المتبقي', '${money(r.remaining)} ${r.currency}', ltr: true, bold: true, size: 14.5),
-    ], pad, inner, k, labelRatio: 0.5, valueLeft: true);
+    l.grid(<List<_KV>>[
+      <_KV>[
+        _KV('المدفوع', '${money(r.paid)} ${r.currency}', ltr: true, bold: true, size: 15),
+        if (r.remaining > 0.5) _KV('المتبقي (دَيْن)', '${money(r.remaining)} ${r.currency}', ltr: true, bold: true, size: 15),
+      ],
+    ], pad, inner, k);
     // ختم الحالة
     final paidAll = r.remaining <= 0.5;
     final stamp = paidAll ? 'مدفوع بالكامل' : 'دَيْن: ${money(r.remaining)} ${r.currency}';
@@ -291,10 +379,13 @@ void _draw(_Lay l, ReceiptData r) {
 
   // ── كشف الحساب
   if (r.prevBalance != null && r.newBalance != null) {
-    l.kvBox(<_KV>[
-      _KV('الرصيد السابق', '${money(r.prevBalance!)} ${r.currency}', ltr: true, size: 13.5),
-      _KV(r.isPayment ? 'المتبقي عليه' : 'إجمالي المستحق', '${money(r.newBalance!)} ${r.currency}', ltr: true, bold: true, size: 15.5),
-    ], pad, inner, k, labelRatio: 0.5, valueLeft: true);
+    l.row(<_Cell>[_Cell('كشف حساب العميل', pad, inner, align: TextAlign.center, bold: true, size: fs(11))], gap: fs(3));
+    l.grid(<List<_KV>>[
+      <_KV>[
+        _KV('الرصيد السابق', '${money(r.prevBalance!)} ${r.currency}', ltr: true, size: 14),
+        _KV(r.isPayment ? 'المتبقي عليه' : 'إجمالي المستحق', '${money(r.newBalance!)} ${r.currency}', ltr: true, bold: true, size: 15),
+      ],
+    ], pad, inner, k);
   }
   l.space(fs(4));
 
@@ -314,7 +405,8 @@ void _draw(_Lay l, ReceiptData r) {
   // ── ذيل
   l.dash(pad, after: fs(9));
   l.row(<_Cell>[_Cell(r.footer, pad, inner, align: TextAlign.center, bold: true, size: fs(14.5))], gap: fs(4));
-  l.space(fs(16));
+  l.row(<_Cell>[_Cell('صدر عبر تطبيق نبض التوزيع', pad, inner, align: TextAlign.center, size: fs(9.5))], gap: fs(2));
+  l.space(fs(14));
 }
 
 Future<void> _fonts() async {

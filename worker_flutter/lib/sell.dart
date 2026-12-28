@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'ctx.dart';
 import 'haptics.dart';
 import 'models.dart';
+import 'offers.dart';
 import 'photo.dart';
 import 'receipt_screen.dart';
 import 'state.dart';
@@ -50,66 +53,406 @@ class SellScreen extends StatefulWidget {
   State<SellScreen> createState() => _SellScreenState();
 }
 
+String _badgeText(String b) => b == 'new' ? 'جديد' : (b == 'hot' ? 'الأكثر مبيعًا' : (b == 'limited' ? 'كمية محدودة' : ''));
+Color _badgeColor(String b) => b == 'new' ? C.glow : (b == 'hot' ? C.warn : C.pink);
+
 class _SellScreenState extends State<SellScreen> {
   final Map<String, double> _qty = <String, double>{};
-  final Map<String, double> _price = <String, double>{};
+  final Map<String, double> _price = <String, double>{}; // أسعار عدّلها العامل بيده فقط
+  final Map<String, int> _bundles = <String, int>{};
   final Set<String> _box = <String>{}; // منتجات تُباع الآن بالصندوق (الزر +/− يضيف صندوقًا كاملًا)
   final TextEditingController _paid = TextEditingController();
   bool _paidTouched = false;
+  bool _grid = false; // وضع العرض: شبكة صور كبيرة لإغراء المشتري
   String _q = '';
   bool _busy = false;
+  String _orderId = ''; // طلب عن بُعد محمَّل في هذا البيع
+  String _orderTaskId = '';
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {}); // يحدّث العدّ التنازلي وانتهاء العروض
+    });
+  }
 
   @override
   void dispose() {
+    _tick?.cancel();
     _paid.dispose();
     super.dispose();
   }
 
-  double _unit(AppState st, Product p) => _price[p.id] ?? st.priceFor(widget.shop, p);
+  Quote _quote(AppState st) => priceCart(
+        products: st.products,
+        listPrice: (p) => st.priceFor(widget.shop, p),
+        items: _qty,
+        bundles: _bundles,
+        offers: st.offers,
+        nowMs: DateTime.now().millisecondsSinceEpoch,
+        manual: _price,
+      );
 
-  double _total(AppState st) {
+  double _totalOf(Quote q) {
     var t = 0.0;
-    for (final p in st.products) {
-      final q = _qty[p.id] ?? 0;
-      if (q > 0) t += q * _unit(st, p);
+    for (final l in q.lines) {
+      t += l.total;
     }
     return (t * 100).roundToDouble() / 100;
   }
 
   double _paidValue(double total) => _paidTouched ? parseNum(_paid.text) : total;
 
+  bool _fitsPid(AppState st, String pid) => (_quote(st).need()[pid] ?? 0) <= st.vanQty(pid) + 1e-9;
+
+  bool _allFit(AppState st) {
+    for (final e in _quote(st).need().entries) {
+      if (e.value > st.vanQty(e.key) + 1e-9) return false;
+    }
+    return true;
+  }
+
   void _change(AppState st, Product p, double d) {
     final cur = _qty[p.id] ?? 0;
-    final max = st.vanQty(p.id);
     var next = cur + d;
     if (next < 0) next = 0;
-    if (next > max) {
+    _qty[p.id] = next;
+    if (d > 0 && !_fitsPid(st, p.id)) {
+      var n = next;
+      while (n > cur) {
+        n -= 1;
+        _qty[p.id] = n;
+        if (_fitsPid(st, p.id)) break;
+      }
+      if (n < cur) n = cur;
+      next = n;
+      _qty[p.id] = n;
       Hx.warn();
-      toast(context, 'المتوفر في السيارة: ${qtyStr(max < 0 ? 0 : max)}', bad: true);
-      next = max < 0 ? 0 : max;
+      final max = st.vanQty(p.id);
+      toast(context, 'المتوفر في السيارة: ${qtyStr(max < 0 ? 0 : max)} (يشمل المجاني والباقات)', bad: true);
     } else {
       Hx.tap();
     }
     setState(() => _qty[p.id] = next);
   }
 
-  Future<void> _confirm(AppState st) async {
-    final lines = <Line>[];
-    for (final p in st.products) {
-      final q = _qty[p.id] ?? 0;
-      if (q > 0) lines.add(Line(pid: p.id, name: p.name, company: p.company, unit: p.unit, qty: q, price: _unit(st, p)));
+  void _setBundle(AppState st, String id, int n) {
+    final old = _bundles[id] ?? 0;
+    if (n <= 0) {
+      _bundles.remove(id);
+    } else {
+      _bundles[id] = n;
     }
-    if (lines.isEmpty) return;
-    final total = _total(st);
+    if (n > old && !_allFit(st)) {
+      if (old <= 0) {
+        _bundles.remove(id);
+      } else {
+        _bundles[id] = old;
+      }
+      Hx.warn();
+      toast(context, 'لا يكفي ما في السيارة لهذه الباقة', bad: true);
+      return;
+    }
+    Hx.tap();
+    setState(() {});
+  }
+
+  Product? _prod(AppState st, String pid) {
+    for (final p in st.products) {
+      if (p.id == pid) return p;
+    }
+    return null;
+  }
+
+  // ───── طلب عن بُعد معيّن لهذا المحل ─────
+  Map<String, dynamic>? _orderTask(AppState st) {
+    for (final t in st.tasks) {
+      if (toS(t['shopId']) == widget.shop.id && toS(t['orderId']).isNotEmpty && (t['status'] ?? 'todo') == 'todo') return t;
+    }
+    return null;
+  }
+
+  void _loadOrder(AppState st, Map<String, dynamic> t) {
+    final short = <String>[];
+    _qty.clear();
+    _bundles.clear();
+    final req = t['req'];
+    if (req is Map) {
+      final its = req['items'];
+      if (its is List) {
+        for (final e in its) {
+          if (e is! Map) continue;
+          final p = _prod(st, toS(e['pid']));
+          final want = toD(e['qty']);
+          if (p == null || want <= 0) continue;
+          _qty[p.id] = want;
+          while ((_qty[p.id] ?? 0) > 0 && !_fitsPid(st, p.id)) {
+            _qty[p.id] = (_qty[p.id] ?? 0) - 1;
+          }
+          if ((_qty[p.id] ?? 0) < want) short.add(p.name);
+        }
+      }
+      final bs = req['bundles'];
+      if (bs is List) {
+        for (final e in bs) {
+          if (e is! Map) continue;
+          final id = toS(e['id']);
+          final n = toD(e['n']).round();
+          if (n <= 0) continue;
+          _bundles[id] = n;
+          if (!_allFit(st) || !st.liveOffers.any((o) => o.id == id)) {
+            _bundles.remove(id);
+            short.add('باقة');
+          }
+        }
+      }
+    }
+    _orderId = toS(t['orderId']);
+    _orderTaskId = toS(t['id']);
+    Hx.light();
+    setState(() {});
+    if (short.isNotEmpty) toast(context, 'ينقص في السيارة: ${short.join('، ')}', bad: true);
+  }
+
+  // ───── كرّر آخر طلب لهذا المحل ─────
+  SaleRec? _lastSale(AppState st) {
+    for (final s in st.sales) {
+      if (s.shopId == widget.shop.id && s.lines.any((l) => l.price > 0)) return s;
+    }
+    return null;
+  }
+
+  void _repeatLast(AppState st, SaleRec s) {
+    _qty.clear();
+    _bundles.clear();
+    var skipped = 0;
+    for (final l in s.lines) {
+      if (l.price <= 0) continue; // المجاني يُحسب من العروض الحالية
+      final p = _prod(st, l.pid);
+      if (p == null) {
+        skipped++;
+        continue;
+      }
+      _qty[p.id] = (_qty[p.id] ?? 0) + l.qty;
+    }
+    for (final pid in _qty.keys.toList()) {
+      final want = _qty[pid] ?? 0;
+      while ((_qty[pid] ?? 0) > 0 && !_fitsPid(st, pid)) {
+        _qty[pid] = (_qty[pid] ?? 0) - 1;
+      }
+      if ((_qty[pid] ?? 0) < want) skipped++;
+    }
+    _qty.removeWhere((k, v) => v <= 0);
+    _orderId = '';
+    _orderTaskId = '';
+    Hx.light();
+    setState(() {});
+    toast(context, skipped == 0 ? 'تمت إعادة آخر طلب' : 'أُعيد الطلب، وتعذّر $skipped صنف (غير متوفر في السيارة)', bad: skipped > 0);
+  }
+
+  Future<void> _confirm(AppState st) async {
+    final qt = _quote(st);
+    if (qt.lines.isEmpty) return;
+    for (final e in qt.need().entries) {
+      if (e.value > st.vanQty(e.key) + 1e-9) {
+        toast(context, 'ما في السيارة لا يكفي لهذا الطلب', bad: true);
+        return;
+      }
+    }
+    final lines = <Line>[for (final l in qt.lines) Line(pid: l.pid, name: l.name, company: l.company, unit: l.unit, qty: l.qty, price: l.price)];
+    final total = _totalOf(qt);
     var paid = _paidValue(total);
     if (paid < 0) paid = 0;
     if (paid > total) paid = total;
     setState(() => _busy = true);
-    final sale = st.addSale(widget.shop, lines, paid);
-    _finishTask(st, widget.shop.id);
+    final sale = st.addSale(widget.shop, lines, paid, orderId: _orderId);
+    if (_orderTaskId.isNotEmpty) {
+      st.setTaskStatus(_orderTaskId, 'done');
+    } else {
+      _finishTask(st, widget.shop.id);
+    }
     Hx.heartbeat();
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => ReceiptScreen(sale: sale, fresh: true)));
+  }
+
+  String _offerText(AppState st, Offer o) {
+    final p = _prod(st, o.pid);
+    final pn = p?.name ?? 'منتج';
+    if (o.kind == 'free') return 'اشترِ ${qtyStr(o.buy)} من $pn واحصل على ${qtyStr(o.free)} مجانًا';
+    if (o.kind == 'tier') return '$pn: من ${qtyStr(o.minQty)} وحدة بسعر ${money(o.price)} ${st.currency}';
+    return o.name.isEmpty ? 'باقة' : o.name;
+  }
+
+  String _left(Offer o) {
+    if (o.to == 0) return '';
+    final ms = o.to - DateTime.now().millisecondsSinceEpoch;
+    if (ms <= 0 || ms > 7 * 86400000) return '';
+    final m = ms ~/ 60000;
+    if (m < 60) return 'ينتهي خلال $m د';
+    final h = m ~/ 60;
+    if (h < 48) return 'ينتهي خلال $hس ${m % 60}د';
+    return 'ينتهي خلال ${h ~/ 24} أيام';
+  }
+
+  void _useOffer(AppState st, Offer o) {
+    if (o.kind == 'bundle') {
+      _setBundle(st, o.id, (_bundles[o.id] ?? 0) + 1);
+      return;
+    }
+    final p = _prod(st, o.pid);
+    if (p == null) {
+      toast(context, 'هذا المنتج غير موجود في سيارتك', bad: true);
+      return;
+    }
+    final cur = _qty[p.id] ?? 0;
+    final target = o.kind == 'free' ? o.buy : o.minQty;
+    if (cur >= target) {
+      toast(context, 'العرض مطبّق على الكمية الحالية');
+      return;
+    }
+    _change(st, p, target - cur);
+  }
+
+  Widget _offerStrip(AppState st) {
+    final live = st.liveOffers;
+    if (live.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SizedBox(
+        height: 128,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: live.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (context, i) {
+            final o = live[i];
+            final left = _left(o);
+            final color = o.kind == 'free' ? C.warn : (o.kind == 'tier' ? C.glow : C.violetL);
+            final icon = o.kind == 'free' ? Icons.card_giftcard_rounded : (o.kind == 'tier' ? Icons.trending_down_rounded : Icons.inventory_rounded);
+            return Container(
+              width: 236,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: <Color>[color.withValues(alpha: 0.20), C.surface2]),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: color.withValues(alpha: 0.45)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(children: <Widget>[
+                    Icon(icon, size: 18, color: color),
+                    const SizedBox(width: 6),
+                    Text(o.kind == 'free' ? 'كمية مجانية' : (o.kind == 'tier' ? 'سعر الكمية' : 'باقة'), style: tx(11.5, c: color, w: FontWeight.w700)),
+                    const Spacer(),
+                    if (left.isNotEmpty) Text(left, style: tx(10.5, c: C.warn, w: FontWeight.w600)),
+                  ]),
+                  const SizedBox(height: 6),
+                  Expanded(child: Text(_offerText(st, o), maxLines: 3, overflow: TextOverflow.ellipsis, style: tx(13, w: FontWeight.w600, h: 1.4))),
+                  Row(children: <Widget>[
+                    if (o.kind == 'bundle') Text('${money(o.price)} ${st.currency}', style: tx(14, w: FontWeight.w800, c: C.glow)),
+                    const Spacer(),
+                    Pressable(
+                      onTap: () => _useOffer(st, o),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(color: color.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(14), border: Border.all(color: color)),
+                        child: Text(o.kind == 'bundle' ? 'أضف الباقة' : 'طبّق', style: tx(12, w: FontWeight.w700)),
+                      ),
+                    ),
+                  ]),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _bundlesInCart(AppState st) {
+    if (_bundles.isEmpty) return const SizedBox.shrink();
+    return Column(
+      children: <Widget>[
+        for (final e in _bundles.entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: GlassBox(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              radius: 18,
+              tint: C.violet,
+              child: Row(
+                children: <Widget>[
+                  const Icon(Icons.inventory_rounded, color: C.glow, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Builder(builder: (context) {
+                      Offer? o;
+                      for (final x in st.offers) {
+                        if (x.id == e.key) o = x;
+                      }
+                      return Text(o == null ? 'باقة' : (o.name.isEmpty ? 'باقة' : o.name), style: tx(14, w: FontWeight.w700));
+                    }),
+                  ),
+                  Pressable(onTap: () => _setBundle(st, e.key, e.value - 1), child: _round(Icons.remove_rounded, true)),
+                  SizedBox(width: 36, child: Text('${e.value}', textAlign: TextAlign.center, style: tx(19, w: FontWeight.w800, c: C.glow))),
+                  Pressable(onTap: () => _setBundle(st, e.key, e.value + 1), child: _round(Icons.add_rounded, true)),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _banners(AppState st) {
+    final t = _orderTask(st);
+    final last = _lastSale(st);
+    final cartEmpty = _qty.values.every((v) => v <= 0) && _bundles.isEmpty;
+    final out = <Widget>[];
+    if (t != null && _orderId.isEmpty) {
+      out.add(Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: GlassBox(
+          tint: C.glow,
+          radius: 18,
+          padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+          child: Row(children: <Widget>[
+            const Icon(Icons.shopping_basket_rounded, color: C.glow),
+            const SizedBox(width: 10),
+            Expanded(child: Text('طلب ${toS(t['orderNo'])} من هذا المحل بانتظار التسليم', style: tx(13, w: FontWeight.w600, h: 1.4))),
+            Pressable(
+              onTap: () => _loadOrder(st, t),
+              child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(14)), child: Text('حمّل الطلب', style: tx(12.5, w: FontWeight.w700, c: C.onBrand))),
+            ),
+          ]),
+        ),
+      ));
+    }
+    if (_orderId.isNotEmpty) {
+      out.add(Padding(padding: const EdgeInsets.only(bottom: 10), child: Align(alignment: AlignmentDirectional.centerStart, child: Tag('تسليم طلب عن بُعد — يُغلق الطلب تلقائيًا', color: C.ok, icon: Icons.verified_rounded))));
+    }
+    if (last != null && cartEmpty && _orderId.isEmpty) {
+      out.add(Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Pressable(
+          onTap: () => _repeatLast(st, last),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
+            child: Row(children: <Widget>[
+              const Icon(Icons.replay_rounded, color: C.glow, size: 20),
+              const SizedBox(width: 10),
+              Expanded(child: Text('كرّر آخر طلب (${last.lines.where((l) => l.price > 0).length} صنف · ${money(last.total)} ${st.currency})', style: tx(13, w: FontWeight.w600))),
+            ]),
+          ),
+        ),
+      ));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: out);
   }
 
   @override
@@ -126,21 +469,37 @@ class _SellScreenState extends State<SellScreen> {
           final avail = all.where((p) => st.vanQty(p.id) > 0).toList();
           avail.sort((a, b) => a.company.compareTo(b.company));
           final none = all.where((p) => st.vanQty(p.id) <= 0).toList();
-          final total = _total(st);
+          final quote = _quote(st);
+          final total = _totalOf(quote);
           final paid = _paidValue(total);
           final remain = total - paid;
-          final count = _qty.values.where((v) => v > 0).length;
+          final count = <String>{for (final l in quote.lines) l.pid}.length;
           final children = <Widget>[];
-          String? lastCo;
-          for (final p in avail) {
-            if (p.company != lastCo) {
-              lastCo = p.company;
-              children.add(Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 6),
-                child: Row(children: <Widget>[const Icon(Icons.business_rounded, size: 15, color: C.glow), const SizedBox(width: 6), Text(p.company.isEmpty ? 'بدون شركة' : p.company, style: tx(12.5, c: C.glow, w: FontWeight.w600))]),
-              ));
+          if (q.isEmpty) {
+            children.add(_banners(st));
+            children.add(_offerStrip(st));
+            children.add(_bundlesInCart(st));
+          }
+          if (_grid) {
+            final cw = (MediaQuery.of(context).size.width - 32 - 10) / 2;
+            children.add(GridView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: (cw - 20) + 236),
+              children: <Widget>[for (final p in avail) _card(st, p, quote)],
+            ));
+          } else {
+            String? lastCo;
+            for (final p in avail) {
+              if (p.company != lastCo) {
+                lastCo = p.company;
+                children.add(Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 6),
+                  child: Row(children: <Widget>[const Icon(Icons.business_rounded, size: 15, color: C.glow), const SizedBox(width: 6), Text(p.company.isEmpty ? 'بدون شركة' : p.company, style: tx(12.5, c: C.glow, w: FontWeight.w600))]),
+                ));
+              }
+              children.add(_row(st, p, quote));
             }
-            children.add(_row(st, p));
           }
           if (none.isNotEmpty) {
             children.add(Padding(padding: const EdgeInsets.only(top: 14, bottom: 6), child: Text('غير متوفرة في السيارة', style: tx(12, c: C.faint))));
@@ -155,13 +514,32 @@ class _SellScreenState extends State<SellScreen> {
             children: <Widget>[
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                child: TextField(
-                  onChanged: (v) => setState(() => _q = v),
-                  style: tx(14),
-                  decoration: InputDecoration(hintText: 'ابحث عن صنف…', hintStyle: tx(13.5, c: C.faint), prefixIcon: const Icon(Icons.search_rounded, color: C.dim), isDense: true),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: TextField(
+                        onChanged: (v) => setState(() => _q = v),
+                        style: tx(14),
+                        decoration: InputDecoration(hintText: 'ابحث عن صنف…', hintStyle: tx(13.5, c: C.faint), prefixIcon: const Icon(Icons.search_rounded, color: C.dim), isDense: true),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Pressable(
+                      onTap: () {
+                        Hx.tap();
+                        setState(() => _grid = !_grid);
+                      },
+                      child: Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(color: _grid ? C.violet.withValues(alpha: 0.28) : C.surface3, borderRadius: BorderRadius.circular(14), border: Border.all(color: _grid ? C.violetL : C.line)),
+                        child: Icon(_grid ? Icons.view_agenda_rounded : Icons.grid_view_rounded, color: _grid ? C.glow : C.dim, size: 22),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), children: children)),
+              Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 12), children: children)),
               Container(
                 padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.of(context).padding.bottom),
                 decoration: BoxDecoration(color: C.surface, border: const Border(top: BorderSide(color: C.line)), borderRadius: const BorderRadius.vertical(top: Radius.circular(26))),
@@ -171,6 +549,7 @@ class _SellScreenState extends State<SellScreen> {
                     Row(
                       children: <Widget>[
                         Text('$count صنف', style: tx(12.5, c: C.dim)),
+                        if (quote.savings > 0.5) ...<Widget>[const SizedBox(width: 8), Tag('وفّر ${money(quote.savings)} ${st.currency}', color: C.ok, icon: Icons.local_offer_rounded)],
                         const Spacer(),
                         Text('${money(total)} ${st.currency}', style: tx(22, w: FontWeight.w800)),
                       ],
@@ -242,15 +621,111 @@ class _SellScreenState extends State<SellScreen> {
     );
   }
 
-  Widget _row(AppState st, Product p) {
+  /// معلومات سعر المنتج في السلة الحالية: السعر الفعلي، سعر القائمة، والمجاني
+  ({double price, double list, double free}) _info(AppState st, Product p, Quote qt) {
+    var price = _price[p.id] ?? st.priceFor(widget.shop, p);
+    final list = st.priceFor(widget.shop, p);
+    var free = 0.0;
+    for (final l in qt.lines) {
+      if (l.pid != p.id || l.bundleId.isNotEmpty) continue;
+      if (l.free) {
+        free += l.qty;
+      } else {
+        price = l.price;
+      }
+    }
+    return (price: price, list: list, free: free);
+  }
+
+  /// سطر وصف عروض منتج (تلميح يشجّع على زيادة الكمية)
+  String _hint(AppState st, Product p) {
+    for (final o in st.liveOffers) {
+      if (o.pid != p.id) continue;
+      if (o.kind == 'free') return 'اشترِ ${qtyStr(o.buy)} + ${qtyStr(o.free)} مجانًا';
+      if (o.kind == 'tier') return 'من ${qtyStr(o.minQty)}: ${money(o.price)} ${st.currency}';
+    }
+    return '';
+  }
+
+  Widget _badges(AppState st, Product p) {
+    final b = p.badge.isNotEmpty ? p.badge : (st.best.contains(p.id) ? 'hot' : '');
+    if (b.isEmpty) return const SizedBox.shrink();
+    return Tag(_badgeText(b), color: _badgeColor(b), icon: b == 'new' ? Icons.fiber_new_rounded : (b == 'hot' ? Icons.local_fire_department_rounded : Icons.hourglass_bottom_rounded));
+  }
+
+  // ───── بطاقة العرض (وضع الشبكة) ─────
+  Widget _card(AppState st, Product p, Quote qt) {
     final q = _qty[p.id] ?? 0;
     final stock = st.vanQty(p.id);
-    final unit = _unit(st, p);
+    final inf = _info(st, p, qt);
+    final nb = st.boxOf(p);
+    final boxMode = nb >= 2 && _box.contains(p.id);
+    final step = boxMode ? nb : 1.0;
+    final shown = boxMode ? (q / nb).floorToDouble() : q;
+    final hint = _hint(st, p);
+    final w = (MediaQuery.of(context).size.width - 32 - 10) / 2;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: C.surface2,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: q > 0 ? C.violetL : C.line, width: q > 0 ? 1.5 : 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Stack(
+            children: <Widget>[
+              PhotoThumb(path: p.photo, icon: Icons.inventory_2_rounded, color: C.violetL, size: w - 20, radius: 18, viewer: true, title: p.name, shareText: '${p.name}${p.company.isEmpty ? '' : ' - ${p.company}'}'),
+              PositionedDirectional(top: 6, start: 6, child: _badges(st, p)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: tx(13.5, w: FontWeight.w700, h: 1.3)),
+          const SizedBox(height: 4),
+          Row(
+            children: <Widget>[
+              Text('${money(inf.price)} ${st.currency}', style: tx(14, w: FontWeight.w800, c: inf.price < inf.list - 0.005 ? C.ok : C.glow)),
+              if (inf.price < inf.list - 0.005) ...<Widget>[const SizedBox(width: 6), Text(money(inf.list), style: tx(11, c: C.faint).copyWith(decoration: TextDecoration.lineThrough))],
+            ],
+          ),
+          if (hint.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(10.5, c: C.warn, w: FontWeight.w600))),
+          if (inf.free > 0) Padding(padding: const EdgeInsets.only(top: 2), child: Text('+ ${qtyStr(inf.free)} مجانًا', style: tx(11, c: C.ok, w: FontWeight.w700))),
+          const Spacer(),
+          Row(
+            children: <Widget>[
+              Pressable(onTap: q > 0 ? () => _change(st, p, -step) : null, child: _round(Icons.remove_rounded, q > 0)),
+              Expanded(child: Text(qtyStr(shown), textAlign: TextAlign.center, style: tx(19, w: FontWeight.w800, c: q > 0 ? C.glow : C.faint))),
+              Pressable(onTap: () => _change(st, p, step), onLongPress: () => _change(st, p, step * 5), child: _round(Icons.add_rounded, true)),
+            ],
+          ),
+          if (nb >= 2)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(children: <Widget>[
+                _seg('قطعة', !boxMode, () => setState(() => _box.remove(p.id))),
+                const SizedBox(width: 6),
+                _seg('صندوق ×${qtyStr(nb)}', boxMode, () => setState(() => _box.add(p.id))),
+              ]),
+            ),
+          Padding(padding: const EdgeInsets.only(top: 4), child: Text('متوفر ${qtyStr(stock)}', style: tx(10.5, c: C.dim))),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(AppState st, Product p, Quote qt) {
+    final q = _qty[p.id] ?? 0;
+    final stock = st.vanQty(p.id);
+    final inf = _info(st, p, qt);
+    final unit = inf.price;
     final edited = _price.containsKey(p.id);
     final nb = st.boxOf(p); // عدد القطع في الصندوق (0 = غير معروف بعد)
     final boxMode = nb >= 2 && _box.contains(p.id);
     final step = boxMode ? nb : 1.0;
     final shown = boxMode ? (q / nb).floorToDouble() : q;
+    final hint = _hint(st, p);
+    final badge = _badges(st, p);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: GlassBox(
@@ -288,11 +763,17 @@ class _SellScreenState extends State<SellScreen> {
                                 if (v != null && v >= 0) setState(() => _price[p.id] = v);
                               }
                             : null,
-                        child: Tag('${money(unit)} ${st.currency}', color: edited ? C.warn : C.violetL, icon: st.priceEditable ? Icons.edit_rounded : null),
+                        child: Tag('${money(unit)} ${st.currency}', color: edited ? C.warn : (unit < inf.list - 0.005 ? C.ok : C.violetL), icon: st.priceEditable ? Icons.edit_rounded : null),
                       ),
                       Text('متوفر ${qtyStr(stock)}${nb >= 2 && boxText(stock, nb).isNotEmpty ? ' (${boxText(stock, nb)})' : ''}', style: tx(11, c: C.dim)),
+                      badge,
                     ],
                   ),
+                  if (hint.isNotEmpty || inf.free > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(inf.free > 0 ? '+ ${qtyStr(inf.free)} مجانًا' : hint, style: tx(11, c: inf.free > 0 ? C.ok : C.warn, w: FontWeight.w600)),
+                    ),
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Wrap(

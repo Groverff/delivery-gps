@@ -38,6 +38,18 @@ String errText(Object e) {
     if (m == 'session_lost' || e.status == 401) return 'انتهت الجلسة. سجّل الدخول من جديد';
     if (m == 'bad_qty' || m == 'bad_items') return 'الكمية غير صالحة';
     if (m == 'op_not_found') return 'لم أجد هذه العملية (ربما حُذفت من قبل). حدّث الشاشة';
+    if (m == 'sales_not_available') return 'بعض الوصولات فُوتِرت من قبل أو حُذفت. ارجع وحدّث القائمة';
+    if (m == 'no_sales') return 'اختر وصلًا واحدًا على الأقل';
+    if (m == 'no_such_invoice') return 'لم أجد هذه الفاتورة';
+    if (m == 'no_such_shop') return 'العميل غير موجود';
+    if (m.contains('o_create_invoice') || m.contains('o_void_invoice') || m.contains('invoices')) return 'الفواتير غير مفعّلة بعد. شغّل ملف migrate-008-invoices.sql في Supabase مرة واحدة';
+    if (m == 'no_such_order') return 'لم أجد هذا الطلب. حدّث الشاشة';
+    if (m == 'order_not_new') return 'هذا الطلب لم يعد جديدًا (تمت معالجته). حدّث الشاشة';
+    if (m == 'order_closed') return 'هذا الطلب أُغلق بالفعل';
+    if (m == 'empty_order') return 'الطلب فارغ. احذفه بالرفض بدل تفريغه';
+    if (m == 'bad_day') return 'اليوم غير صالح';
+    if (m == 'offer_expired') return 'انتهى أحد العروض في الطلب';
+    if (m.contains('o_accept_order') || m.contains('o_shop_code') || m.contains('o_set_order') || m.contains('relation "orders"') || m.contains('relation "offers"')) return 'الطلبات عن بُعد غير مفعّلة بعد. شغّل ملف migrate-009-orders.sql في Supabase مرة واحدة';
     if (m == 'no_such_worker') return 'العامل غير موجود';
     if (m == 'no_such_product') return 'المنتج غير موجود';
     if (l.contains('bucket not found')) return 'مخزن الصور غير مفعّل. شغّل ملف migrate-004-photos.sql في Supabase';

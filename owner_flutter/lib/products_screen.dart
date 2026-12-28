@@ -247,6 +247,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   late final TextEditingController _min;
   late final TextEditingController _perBox;
   late final PhotoDraft _photo;
+  double _tva = -1;
+  String _badge = '';
+  bool _web = true;
   bool _busy = false;
 
   String _n(double v) => v == 0 ? '' : qtyStr(v);
@@ -265,6 +268,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _min = TextEditingController(text: _n(p?.min ?? 0));
     _perBox = TextEditingController(text: _n(p?.perBox ?? 0));
     _photo = PhotoDraft(p?.photo ?? '');
+    _tva = p?.tva ?? -1;
+    _badge = p?.badge ?? '';
+    _web = p?.webOn ?? true;
   }
 
   @override
@@ -273,6 +279,21 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  Map<String, dynamic> _rawWith(Map<String, dynamic> raw) {
+    final m = <String, dynamic>{...raw};
+    if (_badge.isEmpty) {
+      m.remove('badge');
+    } else {
+      m['badge'] = _badge;
+    }
+    if (_web) {
+      m.remove('web');
+    } else {
+      m['web'] = 'false';
+    }
+    return m;
   }
 
   Future<void> _save() async {
@@ -304,7 +325,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         min: parseNum(_min.text),
         perBox: parseNum(_perBox.text) >= 2 ? parseNum(_perBox.text) : 0,
         photo: path,
-        raw: old?.raw ?? kNoRaw,
+        tva: _tva,
+        raw: _rawWith(old?.raw ?? kNoRaw),
       );
       await st.saveProduct(p);
       await cleanupPhoto(st, _photo, path);
@@ -344,6 +366,42 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             const SizedBox(width: 10),
             Expanded(child: Field(ctl: _cost, label: 'سعر التكلفة', icon: Icons.shopping_cart_checkout_rounded, number: true, ltr: true)),
           ]),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                Text('نسبة TVA في الفاتورة', style: tx(12.5, c: C.dim)),
+                Chip2(label: 'الافتراضية', on: _tva < 0, onTap: () => setState(() => _tva = -1)),
+                Chip2(label: '19%', on: _tva == 19, onTap: () => setState(() => _tva = 19)),
+                Chip2(label: '9%', on: _tva == 9, onTap: () => setState(() => _tva = 9)),
+                Chip2(label: 'معفى 0%', on: _tva == 0, onTap: () => setState(() => _tva = 0)),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                Text('شارة للمشتري', style: tx(12.5, c: C.dim)),
+                Chip2(label: 'بلا', on: _badge.isEmpty, onTap: () => setState(() => _badge = '')),
+                Chip2(label: 'جديد', on: _badge == 'new', onTap: () => setState(() => _badge = 'new')),
+                Chip2(label: 'الأكثر مبيعًا', on: _badge == 'hot', onTap: () => setState(() => _badge = 'hot')),
+                Chip2(label: 'كمية محدودة', on: _badge == 'limited', onTap: () => setState(() => _badge = 'limited')),
+              ],
+            ),
+          ),
+          SwitchListTile(
+            value: _web,
+            onChanged: (v) => setState(() => _web = v),
+            contentPadding: EdgeInsets.zero,
+            title: Text('يظهر في صفحة الطلب عن بُعد', style: tx(14.5)),
+          ),
           Field(ctl: _perBox, label: 'عدد القطع في الصندوق (اختياري)', icon: Icons.inventory_rounded, number: true, ltr: true, hint: 'مثلًا 6 — يتيح للعامل البيع بالصندوق'),
           Row(children: <Widget>[
             Expanded(child: Field(ctl: _stock, label: isNew ? 'الكمية في المستودع' : 'المخزون في المستودع', icon: Icons.warehouse_rounded, number: true, ltr: true)),

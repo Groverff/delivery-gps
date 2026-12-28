@@ -320,7 +320,7 @@ void _draw(_Lay l, ReceiptData r) {
             _Cell('$n', xIdx, idxW, align: TextAlign.center, dir: TextDirection.ltr, size: fs(12), bold: true),
             _Cell(ln.name, xName, nameW - fs(4), size: fs(13.5), bold: true, sub: r.boxNote(ln), subSize: fs(10)),
             _Cell(qtyStr(ln.qty), xQty, qtyW, align: TextAlign.center, dir: TextDirection.ltr, size: fs(15), bold: true, sub: ln.unit, subSize: fs(9.5)),
-            _Cell(money(ln.price), xPr, prW, align: TextAlign.center, dir: TextDirection.ltr, size: fs(12.5)),
+            _Cell(ln.price == 0 ? 'مجاني' : money(ln.price), xPr, prW, align: TextAlign.center, dir: ln.price == 0 ? TextDirection.rtl : TextDirection.ltr, size: fs(12.5)),
             _Cell(money(ln.total), xTot + fs(4), totW - fs(4), align: TextAlign.left, dir: TextDirection.ltr, size: fs(14), bold: true),
           ],
           fs(5),

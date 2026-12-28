@@ -207,7 +207,7 @@ String receiptText(ReceiptData r) {
       for (final l in g.lines) {
         n++;
         sb.writeln('$n. ${l.name}');
-        sb.writeln('    ${qtyStr(l.qty)}${l.unit.isEmpty ? '' : ' ${l.unit}'} × ${money(l.price)} = *${money(l.total)}*');
+        sb.writeln(l.price == 0 ? '    ${qtyStr(l.qty)}${l.unit.isEmpty ? '' : ' ${l.unit}'} — *مجانًا* 🎁' : '    ${qtyStr(l.qty)}${l.unit.isEmpty ? '' : ' ${l.unit}'} × ${money(l.price)} = *${money(l.total)}*');
         final bn = r.boxNote(l);
         if (bn.isNotEmpty) sb.writeln('    ($bn)');
       }

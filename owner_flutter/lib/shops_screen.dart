@@ -11,6 +11,7 @@ import 'omodels.dart';
 import 'ops_ui.dart';
 import 'photo.dart';
 import 'photo_pick.dart';
+import 'qr_screen.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'ui.dart';
@@ -214,6 +215,7 @@ class ShopScreen extends StatelessWidget {
                   Tag(k.label, color: k.color, icon: k.icon),
                   if (s.commune.isNotEmpty) Tag(st.communes.nameOf(s.commune), color: st.communes.byIdOrNull(s.commune)?.color ?? C.violetL, icon: Icons.place_rounded),
                   if (s.unit.isNotEmpty) Tag(s.unit, color: C.dim, icon: Icons.tag_rounded),
+                  if (s.pending) const Tag('بانتظار الموافقة (سجّل نفسه)', color: C.pink, icon: Icons.fiber_new_rounded),
                 ]),
               ),
               if (s.owner.isNotEmpty || s.address.isNotEmpty) ...<Widget>[
@@ -232,6 +234,10 @@ class ShopScreen extends StatelessWidget {
                 Expanded(child: _btn(Icons.chat_rounded, 'واتساب', s.phone.isEmpty ? null : () => openWhatsapp(s.phone, ''))),
                 const SizedBox(width: 8),
                 Expanded(child: _btn(Icons.map_rounded, 'الخريطة', s.hasLocation ? () => pushScreen(context, MapScreen(focusShop: s.id)) : null)),
+              ]),
+              const SizedBox(height: 8),
+              Row(children: <Widget>[
+                Expanded(child: _btn(Icons.qr_code_2_rounded, 'رمز QR للطلب عن بُعد', () => pushScreen(context, ShopQrScreen(shopId: s.id)))),
               ]),
               if (mall != null) ...<Widget>[
                 const SectionTitle('داخل مول'),
@@ -304,6 +310,10 @@ class _ShopFormScreenState extends State<ShopFormScreen> {
   late final TextEditingController _notes;
   late final TextEditingController _unit;
   late final TextEditingController _opening;
+  late final TextEditingController _rc;
+  late final TextEditingController _nif;
+  late final TextEditingController _nis;
+  late final TextEditingController _ai;
   late final PhotoDraft _photo;
   late String _kind;
   late String _parent;
@@ -325,6 +335,10 @@ class _ShopFormScreenState extends State<ShopFormScreen> {
     _notes = TextEditingController(text: s?.notes ?? '');
     _unit = TextEditingController(text: s?.unit ?? '');
     _opening = TextEditingController(text: (s != null && s.opening != 0) ? qtyStr(s.opening) : '');
+    _rc = TextEditingController(text: s?.rc ?? '');
+    _nif = TextEditingController(text: s?.nif ?? '');
+    _nis = TextEditingController(text: s?.nis ?? '');
+    _ai = TextEditingController(text: s?.ai ?? '');
     _photo = PhotoDraft(s?.photo ?? '');
     _parent = s?.parentId ?? widget.parentId;
     _kind = s?.kind ?? 'shop';
@@ -340,7 +354,7 @@ class _ShopFormScreenState extends State<ShopFormScreen> {
 
   @override
   void dispose() {
-    for (final c in <TextEditingController>[_name, _owner, _phone, _address, _notes, _unit, _opening]) {
+    for (final c in <TextEditingController>[_name, _owner, _phone, _address, _notes, _unit, _opening, _rc, _nif, _nis, _ai]) {
       c.dispose();
     }
     super.dispose();
@@ -430,6 +444,10 @@ class _ShopFormScreenState extends State<ShopFormScreen> {
         unit: (_kind == 'mall' || _parent.isEmpty) ? '' : _unit.text.trim(),
         opening: parseNum(_opening.text),
         photo: path,
+        rc: _rc.text.trim(),
+        nif: _nif.text.trim(),
+        nis: _nis.text.trim(),
+        ai: _ai.text.trim(),
         raw: old?.raw ?? kNoRaw,
       );
       await st.saveShop(s);
@@ -562,6 +580,17 @@ class _ShopFormScreenState extends State<ShopFormScreen> {
               ],
             ),
           const SizedBox(height: 14),
+          const SectionTitle('بيانات جبائية للفاتورة (اختياري، للعملاء من الشركات)'),
+          Row(children: <Widget>[
+            Expanded(child: Field(ctl: _rc, label: 'السجل التجاري RC', icon: Icons.badge_rounded, ltr: true)),
+            const SizedBox(width: 10),
+            Expanded(child: Field(ctl: _nif, label: 'الرقم الجبائي NIF', icon: Icons.numbers_rounded, ltr: true)),
+          ]),
+          Row(children: <Widget>[
+            Expanded(child: Field(ctl: _nis, label: 'الإحصائي NIS', icon: Icons.pin_rounded, ltr: true)),
+            const SizedBox(width: 10),
+            Expanded(child: Field(ctl: _ai, label: 'مادة الضريبة AI', icon: Icons.receipt_rounded, ltr: true)),
+          ]),
           Field(ctl: _opening, label: 'دين سابق على الزبون (اختياري)', icon: Icons.account_balance_wallet_rounded, number: true, ltr: true),
           Field(ctl: _notes, label: 'ملاحظات', icon: Icons.notes_rounded, lines: 3),
           const SizedBox(height: 12),

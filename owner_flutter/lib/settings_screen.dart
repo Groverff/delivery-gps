@@ -20,7 +20,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _footer;
   late final TextEditingController _rc;
   late final TextEditingController _nif;
+  late final TextEditingController _nis;
+  late final TextEditingController _ai;
+  late final TextEditingController _tva;
+  late final TextEditingController _terms;
+  late final TextEditingController _rib;
   late final TextEditingController _cur;
+  late final TextEditingController _orderMin;
+  late final TextEditingController _shopUrl;
   bool _priceEdit = true;
   bool _workerDelete = true;
   bool _busy = false;
@@ -37,14 +44,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _footer = TextEditingController(text: toS(b['footer']));
     _rc = TextEditingController(text: toS(b['rc']));
     _nif = TextEditingController(text: toS(b['nif']));
+    _nis = TextEditingController(text: toS(b['nis']));
+    _ai = TextEditingController(text: toS(b['ai']));
+    _tva = TextEditingController(text: toS(s['tvaRate']).isEmpty ? '19' : qtyStr(toD(s['tvaRate'])));
+    _terms = TextEditingController(text: toS(s['invoiceTerms']));
+    _rib = TextEditingController(text: toS(s['invoiceRib']));
     _cur = TextEditingController(text: toS(s['currency']).isEmpty ? 'دج' : toS(s['currency']));
+    _orderMin = TextEditingController(text: toD(s['orderMin']) > 0 ? qtyStr(toD(s['orderMin'])) : '');
+    _shopUrl = TextEditingController(text: toS(s['shopUrl']));
     _priceEdit = s['workerPriceEdit'] != false;
     _workerDelete = s['workerDelete'] != false;
   }
 
   @override
   void dispose() {
-    for (final c in <TextEditingController>[_name, _phone, _address, _footer, _cur, _rc, _nif]) {
+    for (final c in <TextEditingController>[_name, _phone, _address, _footer, _cur, _rc, _nif, _nis, _ai, _tva, _terms, _rib, _orderMin, _shopUrl]) {
       c.dispose();
     }
     super.dispose();
@@ -59,6 +73,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'currency': _cur.text.trim().isEmpty ? 'دج' : _cur.text.trim(),
         'workerPriceEdit': _priceEdit,
         'workerDelete': _workerDelete,
+        'tvaRate': _tva.text.trim().isEmpty ? 19 : parseNum(_tva.text).clamp(0, 100),
+        'invoiceTerms': _terms.text.trim(),
+        'invoiceRib': _rib.text.trim(),
+        'orderMin': parseNum(_orderMin.text) < 0 ? 0 : parseNum(_orderMin.text),
+        'shopUrl': _shopUrl.text.trim(),
         'business': <String, dynamic>{
           'name': _name.text.trim(),
           'phone': _phone.text.trim(),
@@ -66,6 +85,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'footer': _footer.text.trim(),
           'rc': _rc.text.trim(),
           'nif': _nif.text.trim(),
+          'nis': _nis.text.trim(),
+          'ai': _ai.text.trim(),
         },
       };
       await st.saveSettings(next);
@@ -107,8 +128,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(width: 10),
             Expanded(child: Field(ctl: _nif, label: 'الرقم الجبائي NIF', icon: Icons.numbers_rounded, ltr: true)),
           ]),
+          Row(children: <Widget>[
+            Expanded(child: Field(ctl: _nis, label: 'الإحصائي NIS', icon: Icons.pin_rounded, ltr: true)),
+            const SizedBox(width: 10),
+            Expanded(child: Field(ctl: _ai, label: 'مادة الضريبة AI', icon: Icons.receipt_rounded, ltr: true)),
+          ]),
           Field(ctl: _footer, label: 'عبارة أسفل الوصل (مثل: شكرًا لتعاملكم)', icon: Icons.format_quote_rounded),
+          const SectionTitle('الفواتير والضريبة'),
+          Field(ctl: _tva, label: 'نسبة TVA الافتراضية %', icon: Icons.percent_rounded, number: true, ltr: true, hint: '19 للنسبة العادية. تُغيَّر لكل منتج من صفحته'),
+          Field(ctl: _terms, label: 'شروط الدفع (تظهر على الفاتورة)', icon: Icons.gavel_rounded, lines: 2),
+          Field(ctl: _rib, label: 'الحساب البنكي RIB (اختياري)', icon: Icons.account_balance_rounded, ltr: true),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text('الأسعار المسجّلة في التطبيق تُعدّ شاملة الضريبة (TTC). الفاتورة تفصل الضريبة منها دون تغيير أي مبلغ في حساب العميل.', style: tx(11.5, c: C.dim, h: 1.5)),
+          ),
           Field(ctl: _cur, label: 'العملة', icon: Icons.payments_rounded),
+          Field(ctl: _orderMin, label: 'أدنى مبلغ للطلب عن بُعد (اختياري)', icon: Icons.shopping_basket_rounded, number: true, ltr: true, hint: '0 = بلا حدّ أدنى'),
+          Field(ctl: _shopUrl, label: 'رابط صفحة الطلب (QR)', icon: Icons.qr_code_2_rounded, ltr: true, hint: 'اتركه فارغًا لاستعمال الرابط الافتراضي'),
           SwitchListTile(
             value: _priceEdit,
             onChanged: (v) => setState(() => _priceEdit = v),

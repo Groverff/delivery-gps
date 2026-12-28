@@ -8,6 +8,7 @@ import 'api.dart';
 import 'config.dart';
 import 'disk.dart';
 import 'models.dart';
+import 'offers.dart';
 import 'util.dart';
 
 class Fix {
@@ -44,6 +45,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   List<SaleRec> sales = <SaleRec>[];
   List<PayRec> payments = <PayRec>[];
   List<Map<String, dynamic>> tasks = <Map<String, dynamic>>[];
+  /// عروض المالك (كمية مجانية، سعر الكمية، باقات) والأكثر مبيعًا (معرّفات)
+  List<Offer> offers = <Offer>[];
+  List<String> best = <String>[];
   Map<String, double> _van = <String, double>{};
   Map<String, double> _bal = <String, double>{};
   List<Map<String, dynamic>> outbox = <Map<String, dynamic>>[];
@@ -313,6 +317,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     shops = (r['shops'] as List? ?? const <dynamic>[]).whereType<Map>().map((e) => Shop.fromJson(Map<String, dynamic>.from(e))).toList();
     products = (r['products'] as List? ?? const <dynamic>[]).whereType<Map>().map((e) => Product.fromJson(Map<String, dynamic>.from(e))).toList();
     tasks = (r['tasks'] as List? ?? const <dynamic>[]).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    offers = (r['offers'] as List? ?? const <dynamic>[]).whereType<Map>().map((e) => Offer.fromJson(Map<String, dynamic>.from(e))).toList();
+    best = (r['best'] as List? ?? const <dynamic>[]).map((e) => e.toString()).toList();
     _van = <String, double>{};
     final v = r['van'];
     if (v is Map) v.forEach((k, x) => _van[k.toString()] = toD(x));
@@ -366,6 +372,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       'shops': shops.map((s) => s.toJson()).toList(),
       'products': products.map((p) => p.toJson()).toList(),
       'tasks': tasks,
+      'offers': offers.map((o) => o.toJson()).toList(),
+      'best': best,
       'van': _van,
       'balances': _bal,
       'sales': sales.map((s) => s.toJson()).toList(),
@@ -577,7 +585,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Fix? get _here => lastFix.value;
 
-  SaleRec addSale(Shop shop, List<Line> lines, double paid) {
+  /// العروض السارية الآن (العامل دون اتصال يطبّقها بالساعة المحلية)
+  List<Offer> get liveOffers {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return offers.where((o) => o.liveAt(now)).toList();
+  }
+
+  SaleRec addSale(Shop shop, List<Line> lines, double paid, {String orderId = ''}) {
     final f = _here;
     final s = SaleRec(
       id: uid('t'),
@@ -589,6 +603,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       balBefore: balanceOf(shop.id),
       lat: f?.lat ?? 0,
       lng: f?.lng ?? 0,
+      orderId: orderId,
       pending: true,
     );
     sales.insert(0, s);

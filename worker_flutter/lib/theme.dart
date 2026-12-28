@@ -19,6 +19,9 @@ class C {
   static const Color bad = Color(0xFFF87171);
   static const Color line = Color(0x24FFFFFF);
 
+  /// لون النص/الأيقونات المرسومة فوق تعبئة العلامة (brand): أبيض هنا، وداكن في هوية المالك.
+  static const Color onBrand = Colors.white;
+
   static const LinearGradient brand = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,

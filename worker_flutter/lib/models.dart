@@ -94,8 +94,9 @@ class Product {
   final double price;
   final String photo; // مسار صورة المنتج في مخزن الصور
   final double perBox; // عدد القطع في الصندوق (0 = بلا صندوق)
+  final String badge; // شارة يحددها المالك: new | hot | limited
 
-  const Product({required this.id, required this.name, this.unit = '', this.company = '', this.cat = '', this.price = 0, this.photo = '', this.perBox = 0});
+  const Product({required this.id, required this.name, this.unit = '', this.company = '', this.cat = '', this.price = 0, this.photo = '', this.perBox = 0, this.badge = ''});
 
   bool get hasBox => perBox >= 2;
 
@@ -108,9 +109,10 @@ class Product {
         price: toD(j['price']),
         photo: toS(j['photo']),
         perBox: toD(j['perBox']),
+        badge: toS(j['badge']),
       );
 
-  Map<String, dynamic> toJson() => <String, dynamic>{'id': id, 'name': name, 'unit': unit, 'company': company, 'cat': cat, 'price': price, 'photo': photo, 'perBox': perBox};
+  Map<String, dynamic> toJson() => <String, dynamic>{'id': id, 'name': name, 'unit': unit, 'company': company, 'cat': cat, 'price': price, 'photo': photo, 'perBox': perBox, 'badge': badge};
 }
 
 class Line {
@@ -147,6 +149,7 @@ class SaleRec {
   final double? balBefore;
   final double lat;
   final double lng;
+  final String orderId; // طلب عن بُعد يُسلَّم بهذا الوصل (يُغلقه الخادم تلقائيًا)
   bool pending;
 
   SaleRec({
@@ -159,6 +162,7 @@ class SaleRec {
     this.balBefore,
     this.lat = 0,
     this.lng = 0,
+    this.orderId = '',
     this.pending = false,
   });
 
@@ -190,6 +194,7 @@ class SaleRec {
       balBefore: j['balBefore'] == null ? null : toD(j['balBefore']),
       lat: toD(j['lat']),
       lng: toD(j['lng']),
+      orderId: toS(j['orderId']),
       pending: j['pending'] == true,
     );
   }
@@ -198,6 +203,7 @@ class SaleRec {
         'id': id,
         'ts': ts,
         'shopId': shopId,
+        'orderId': orderId,
         'lines': lines.map((l) => l.toJson()).toList(),
         'paid': paid,
         'receiptNo': receiptNo,
@@ -217,6 +223,7 @@ class SaleRec {
         'balBefore': balBefore,
         'lat': lat,
         'lng': lng,
+        if (orderId.isNotEmpty) 'orderId': orderId,
         'lines': lines.map((l) => <String, dynamic>{'pid': l.pid, 'qty': l.qty, 'price': l.price}).toList(),
       };
 }

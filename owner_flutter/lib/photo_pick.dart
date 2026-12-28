@@ -156,7 +156,7 @@ class _PhotoFieldState extends State<PhotoField> {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(gradient: C.brand, shape: BoxShape.circle, border: Border.all(color: C.bg, width: 2)),
-                  child: const Icon(Icons.edit_rounded, color: Colors.white, size: 17),
+                  child: const Icon(Icons.edit_rounded, color: C.onBrand, size: 17),
                 ),
               ),
           ],

@@ -138,7 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       height: 84,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(28), boxShadow: <BoxShadow>[BoxShadow(color: C.violet.withValues(alpha: 0.5), blurRadius: 30)]),
-                      child: const Icon(Icons.hub_rounded, color: Colors.white, size: 42),
+                      child: const Icon(Icons.hub_rounded, color: C.onBrand, size: 42),
                     ),
                     const SizedBox(height: 20),
                     Text('مركز القيادة', textAlign: TextAlign.center, style: tx(26, w: FontWeight.w700)),

@@ -38,6 +38,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// ما في سيارة كل عامل الآن: {معرّف العامل: {معرّف المنتج: الكمية}}
   Map<String, Map<String, double>> vans = <String, Map<String, double>>{};
   Map<String, dynamic> settings = <String, dynamic>{};
+  /// طلبات المحلات عن بُعد (الأحدث أولًا) والعروض
+  List<OOrder> orders = <OOrder>[];
+  List<OOffer> offers = <OOffer>[];
+  /// صحيح لو لم يُشغَّل ملف الترحيل 009 بعد
+  bool ordersMissing = false;
+  Set<String>? _knownNew;
 
   final Map<String, Map<String, Map<String, dynamic>>> _rows = <String, Map<String, Map<String, dynamic>>>{
     'workers': <String, Map<String, dynamic>>{},
@@ -253,6 +259,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       await _pullBalances();
       await _pullVans();
       await _pullSettings();
+      await _pullOrdersOffers();
       online = true;
       lastError = null;
       lastSync = DateTime.now();
@@ -431,6 +438,23 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (rows.isNotEmpty && rows.first['v'] is Map) settings = Map<String, dynamic>.from(rows.first['v'] as Map);
   }
 
+  Future<void> _pullOrdersOffers() async {
+    try {
+      final o = await api.select('orders', 'select=*&order=ts.desc&limit=400');
+      final f = await api.select('offers', 'select=*&deleted=eq.false&order=updated_at.desc&limit=300');
+      final fresh = o.where((r) => toS(r['status']) == 'new').map((r) => toS(r['id'])).toSet();
+      final known = _knownNew;
+      _knownNew = fresh;
+      if (known != null && fresh.difference(known).isNotEmpty) pulseKick.value++;
+      orders = o.map(OOrder.fromRow).toList();
+      offers = f.map(OOffer.fromRow).toList();
+      ordersMissing = false;
+    } on ApiError catch (e) {
+      if (e.message == 'session_lost' || e.status == 401) rethrow;
+      ordersMissing = true;
+    }
+  }
+
   // ───────── الحفظ (يتطلب إنترنت) ─────────
   Future<void> _after() async {
     // ننتظر أي مزامنة جارية ثم نحدّث ليظهر ما حُفظ
@@ -526,6 +550,45 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await _after();
   }
 
+  // ───────── الفواتير ─────────
+  List<OInvoice> invoices = <OInvoice>[];
+  bool invoicesLoaded = false;
+
+  Future<void> loadInvoices() async {
+    final rows = await api.select('invoices', 'select=*&order=ts.desc&limit=300');
+    invoices = rows.map(OInvoice.fromRow).toList();
+    invoicesLoaded = true;
+    notifyListeners();
+  }
+
+  /// وصولات عميل لم تُفوتَر بعد (الأحدث أولًا)
+  Future<List<OSale>> unbilledSales(String shopId) async {
+    final rows = await api.select('sales', 'select=id,ts,worker_id,shop_id,total,paid,data&shop_id=eq.${Uri.encodeQueryComponent(shopId)}&deleted=eq.false&order=ts.desc&limit=400');
+    return rows.map(OSale.fromRow).where((s) => s.invoiceNo.isEmpty).toList();
+  }
+
+  /// يُصدر فاتورة من وصولات عميل واحد؛ الخادم يعطيها رقمها التسلسلي
+  Future<OInvoice?> createInvoice(String shopId, List<String> saleIds, {int dueDays = 0, String note = ''}) async {
+    final r = await api.rpc('o_create_invoice', <String, dynamic>{'p_shop': shopId, 'p_sale_ids': saleIds, 'p_due_days': dueDays, 'p_note': note});
+    final id = r is Map ? toS(r['id']) : '';
+    await loadInvoices();
+    for (final i in invoices) {
+      if (i.id == id) return i;
+    }
+    return null;
+  }
+
+  Future<void> voidInvoice(OInvoice inv) async {
+    await api.rpc('o_void_invoice', <String, dynamic>{'p_id': inv.id});
+    await loadInvoices();
+  }
+
+  Future<void> setInvoicePaid(OInvoice inv, bool paid) async {
+    final n = await api.patchCount('invoices', 'id=eq.${Uri.encodeQueryComponent(inv.id)}', <String, dynamic>{'status': paid ? 'paid' : 'unpaid'});
+    if (n == 0) throw ApiError('op_not_found');
+    await loadInvoices();
+  }
+
   /// المالك اطّلع على حذف العامل لهذه العملية: يختفي التنبيه ولا يعود
   Future<void> ackWorkerDeleted(OOp op) async {
     _wdelSeen.add(op.id);
@@ -544,6 +607,56 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     workerDeleted = workerDeleted.where((e) => e.id != op.id).toList();
     _wdelData.remove(op.id);
     notifyListeners();
+    await _after();
+  }
+
+  // ───────── الطلبات عن بُعد والعروض ─────────
+  int get newOrders => orders.where((o) => o.isNew).length;
+  OOrder? orderById(String id) {
+    for (final o in orders) {
+      if (o.id == id) return o;
+    }
+    return null;
+  }
+
+  OOffer? offerById(String id) {
+    for (final f in offers) {
+      if (f.id == id) return f;
+    }
+    return null;
+  }
+
+  /// رمز QR الخاص بمحل (يُنشأ عند أول طلب). rotate = رمز جديد يُبطل القديم.
+  Future<String> shopCode(String shopId, {bool rotate = false}) async {
+    final c = await api.rpc('o_shop_code', <String, dynamic>{'p_shop': shopId, 'p_rotate': rotate});
+    await _after();
+    return toS(c);
+  }
+
+  /// يعدّل كميات طلب جديد؛ الخادم يعيد تسعيره بالعروض الحالية.
+  Future<void> editOrder(OOrder o, List<Map<String, dynamic>> items, List<Map<String, dynamic>> bundles) async {
+    await api.rpc('o_set_order', <String, dynamic>{'p_id': o.id, 'p_items': items, 'p_bundles': bundles});
+    await _after();
+  }
+
+  /// يقبل الطلب ويُسنده لعامل في يوم معيّن فيظهر في خطته؛ ويعتمد المحل الجديد.
+  Future<void> acceptOrder(OOrder o, String workerId, String day) async {
+    await api.rpc('o_accept_order', <String, dynamic>{'p_id': o.id, 'p_worker': workerId, 'p_day': day});
+    await _after();
+  }
+
+  Future<void> rejectOrder(OOrder o, String reason) async {
+    await api.rpc('o_reject_order', <String, dynamic>{'p_id': o.id, 'p_reason': reason});
+    await _after();
+  }
+
+  Future<void> saveOffer(OOffer f) async {
+    await api.upsert('offers', <Map<String, dynamic>>[f.toRow()]);
+    await _after();
+  }
+
+  Future<void> deleteOffer(String id) async {
+    await api.patch('offers', 'id=eq.${Uri.encodeQueryComponent(id)}', <String, dynamic>{'deleted': true});
     await _after();
   }
 

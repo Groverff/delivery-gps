@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'ctx.dart';
+import 'dash.dart';
 import 'haptics.dart';
+import 'invoices_screen.dart';
 import 'map_screen.dart';
 import 'omodels.dart';
 import 'ops_ui.dart';
+import 'orders_screen.dart';
 import 'products_screen.dart';
 import 'pulse.dart';
 import 'settings_screen.dart';
@@ -111,7 +114,7 @@ class _HomeShellState extends State<HomeShell> {
                         width: 58,
                         height: 58,
                         decoration: BoxDecoration(gradient: C.brand, shape: BoxShape.circle, boxShadow: <BoxShadow>[BoxShadow(color: C.violet.withValues(alpha: 0.6), blurRadius: 20, offset: const Offset(0, 4))]),
-                        child: const Icon(Icons.map_rounded, color: Colors.white, size: 28),
+                        child: const Icon(Icons.map_rounded, color: C.onBrand, size: 28),
                       ),
                     ),
                   ),
@@ -206,6 +209,25 @@ class HomeTab extends StatelessWidget {
                   ),
                   _SyncChip(st: st),
                   const SizedBox(width: 6),
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      topIcon(Icons.shopping_basket_rounded, () => pushScreen(context, const OrdersScreen()), tip: 'الطلبات عن بُعد'),
+                      if (st.newOrders > 0)
+                        PositionedDirectional(
+                          top: 2,
+                          end: 2,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(color: C.lime, borderRadius: BorderRadius.circular(10)),
+                            child: Text('${st.newOrders}', style: tx(10.5, c: C.onBrand, w: FontWeight.w800)),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(width: 2),
+                  topIcon(Icons.receipt_long_rounded, () => pushScreen(context, const InvoicesScreen()), tip: 'الفواتير'),
+                  const SizedBox(width: 4),
                   topIcon(Icons.settings_rounded, () => pushScreen(context, const SettingsScreen())),
                 ],
               ),
@@ -214,6 +236,24 @@ class HomeTab extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: GlassBox(tint: C.bad, radius: 16, padding: const EdgeInsets.all(12), child: Row(children: <Widget>[const Icon(Icons.error_outline_rounded, color: C.bad, size: 20), const SizedBox(width: 8), Expanded(child: Text(st.lastError!, style: tx(12.5, c: C.text, h: 1.4)))])),
+                ),
+              if (st.newOrders > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: DCard(
+                    glow: true,
+                    radius: 22,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    onTap: () => pushScreen(context, const OrdersScreen()),
+                    child: Row(
+                      children: <Widget>[
+                        const Icon(Icons.shopping_basket_rounded, color: C.lime, size: 26),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[Text('${st.newOrders} ${st.newOrders == 1 ? 'طلب جديد' : 'طلبات جديدة'} من المحلات', style: tx(15, w: FontWeight.w700)), Text('بانتظار قبولك وإسنادها لعامل', style: tx(12, c: C.dim))])),
+                        const LivePill('جديد'),
+                      ],
+                    ),
+                  ),
                 ),
               GlassBox(
                 tint: C.violet,

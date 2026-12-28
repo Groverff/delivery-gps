@@ -152,6 +152,11 @@ class OShop {
     this.unit = '',
     this.opening = 0,
     this.photo = '',
+    this.rc = '',
+    this.nif = '',
+    this.nis = '',
+    this.ai = '',
+    this.qcode = '',
     this.raw = kNoRaw,
   });
   final String id;
@@ -169,8 +174,16 @@ class OShop {
   final String unit;
   final double opening;
   final String photo;
+  final String rc; // بيانات جبائية للعميل (تظهر على الفاتورة)
+  final String nif;
+  final String nis;
+  final String ai;
+  final String qcode; // رمز QR الخاص بالمحل (عمود مستقل في الجدول)
   final Map<String, dynamic> raw;
 
+  /// محل سجّل نفسه عبر QR العام وينتظر موافقتك (تقبل أول طلب له فيصبح عميلًا)
+  bool get pending => raw['pending'] == true || toS(raw['pending']) == 'true';
+  bool get hasFiscal => rc.isNotEmpty || nif.isNotEmpty || nis.isNotEmpty || ai.isNotEmpty;
   bool get hasLocation => lat != 0 || lng != 0;
   bool get isMall => kind == 'mall';
   bool get inMall => parentId.isNotEmpty;
@@ -193,11 +206,16 @@ class OShop {
       unit: toS(d['unit']),
       opening: toD(d['opening']),
       photo: toS(d['photo']),
+      rc: toS(d['rc']),
+      nif: toS(d['nif']),
+      nis: toS(d['nis']),
+      ai: toS(d['ai']),
+      qcode: toS(r['qcode']),
       raw: d,
     );
   }
 
-  OShop copy({String? name, String? owner, String? phone, String? address, String? notes, String? commune, String? workerId, double? lat, double? lng, String? kind, String? parentId, String? unit, double? opening, String? photo}) {
+  OShop copy({String? name, String? owner, String? phone, String? address, String? notes, String? commune, String? workerId, double? lat, double? lng, String? kind, String? parentId, String? unit, double? opening, String? photo, String? rc, String? nif, String? nis, String? ai}) {
     return OShop(
       id: id,
       name: name ?? this.name,
@@ -214,6 +232,11 @@ class OShop {
       unit: unit ?? this.unit,
       opening: opening ?? this.opening,
       photo: photo ?? this.photo,
+      rc: rc ?? this.rc,
+      nif: nif ?? this.nif,
+      nis: nis ?? this.nis,
+      ai: ai ?? this.ai,
+      qcode: qcode,
       raw: raw,
     );
   }
@@ -232,6 +255,10 @@ class OShop {
       'unit': unit,
       'opening': opening,
       'photo': photo,
+      'rc': rc,
+      'nif': nif,
+      'nis': nis,
+      'ai': ai,
       if (!raw.containsKey('priceOverrides')) 'priceOverrides': <String, dynamic>{},
     };
     if (parentId.isEmpty) {
@@ -266,6 +293,7 @@ class OProduct {
     this.min = 0,
     this.perBox = 0,
     this.photo = '',
+    this.tva = -1,
     this.raw = kNoRaw,
   });
   final String id;
@@ -279,9 +307,14 @@ class OProduct {
   final double min;
   final double perBox; // عدد القطع في الصندوق (0 = بلا صندوق)
   final String photo;
+  final double tva; // نسبة TVA % (سالب = النسبة الافتراضية من الإعدادات)
   final Map<String, dynamic> raw;
 
   bool get hasBox => perBox >= 2;
+  /// شارة تظهر للمشتري: new | hot | limited (فارغ = لا شارة)
+  String get badge => toS(raw['badge']);
+  /// هل يظهر في صفحة الطلب عن بُعد؟ (يُخفى بقيمة false)
+  bool get webOn => toS(raw['web']) != 'false';
   bool get lowStock => min > 0 && stock <= min;
   double get margin => price > 0 ? (price - cost) / price * 100 : 0;
 
@@ -299,32 +332,37 @@ class OProduct {
       min: toD(d['min']),
       perBox: toD(d['perBox']),
       photo: toS(d['photo']),
+      tva: toS(d['tva']).isEmpty ? -1 : toD(d['tva']),
       raw: d,
     );
   }
 
-  Map<String, dynamic> toRow() => <String, dynamic>{
-        'id': id,
-        'data': <String, dynamic>{
-          ...raw,
-          'name': name,
-          'unit': unit,
-          'cat': cat,
-          'company': company,
-          'price': price,
-          'cost': cost,
-          'stock': stock,
-          'min': min,
-          'perBox': perBox,
-          'photo': photo,
-        },
-        'deleted': false,
-      };
+  Map<String, dynamic> toRow() {
+    final d = <String, dynamic>{
+      ...raw,
+      'name': name,
+      'unit': unit,
+      'cat': cat,
+      'company': company,
+      'price': price,
+      'cost': cost,
+      'stock': stock,
+      'min': min,
+      'perBox': perBox,
+      'photo': photo,
+    };
+    if (tva >= 0) {
+      d['tva'] = tva;
+    } else {
+      d.remove('tva');
+    }
+    return <String, dynamic>{'id': id, 'data': d, 'deleted': false};
+  }
 }
 
 // ───────────────────────── مبيعات وتحصيل وموقع حي ─────────────────────────
 class OSale {
-  OSale({required this.id, required this.ts, required this.workerId, required this.shopId, required this.total, required this.paid, required this.lines, this.receiptNo = ''});
+  OSale({required this.id, required this.ts, required this.workerId, required this.shopId, required this.total, required this.paid, required this.lines, this.receiptNo = '', this.invoiceNo = ''});
   final String id;
   final int ts;
   final String workerId;
@@ -333,6 +371,7 @@ class OSale {
   final double paid;
   final List<Map<String, dynamic>> lines;
   final String receiptNo;
+  final String invoiceNo; // رقم الفاتورة إن كان الوصل مفوترًا
 
   DateTime get time => DateTime.fromMillisecondsSinceEpoch(ts);
 
@@ -353,6 +392,7 @@ class OSale {
       paid: toD(r['paid']),
       lines: ls,
       receiptNo: toS(d['receiptNo']),
+      invoiceNo: toS(d['invoiceNo']),
     );
   }
 }
@@ -431,4 +471,264 @@ WStatus statusOfLive(OLive? l) {
   }
   if (age < 900) return const WStatus('late', 'إشارة قديمة', C.warn, Icons.signal_cellular_alt_2_bar_rounded);
   return const WStatus('lost', 'انقطعت الإشارة', C.bad, Icons.signal_cellular_connected_no_internet_0_bar_rounded);
+}
+
+// ───────────────────────── الفاتورة ─────────────────────────
+List<Map<String, dynamic>> _maps(dynamic v) {
+  final out = <Map<String, dynamic>>[];
+  if (v is List) {
+    for (final e in v) {
+      if (e is Map) out.add(Map<String, dynamic>.from(e));
+    }
+  }
+  return out;
+}
+
+class OInvoice {
+  OInvoice({required this.id, required this.no, required this.shopId, required this.ts, required this.dueTs, required this.status, required this.ht, required this.tva, required this.ttc, required this.data});
+  final String id;
+  final String no;
+  final String shopId;
+  final int ts;
+  final int dueTs; // 0 = بلا استحقاق
+  final String status; // unpaid | paid | void
+  final double ht;
+  final double tva;
+  final double ttc;
+  final Map<String, dynamic> data;
+
+  bool get isVoid => status == 'void';
+  bool get isPaid => status == 'paid';
+  bool get overdue => status == 'unpaid' && dueTs > 0 && DateTime.now().millisecondsSinceEpoch > dueTs;
+  List<Map<String, dynamic>> get lines => _maps(data['lines']);
+  List<Map<String, dynamic>> get tvaRows => _maps(data['tva']);
+  Map<String, dynamic> get buyer => data['buyer'] is Map ? Map<String, dynamic>.from(data['buyer'] as Map) : <String, dynamic>{};
+  Map<String, dynamic> get seller => data['seller'] is Map ? Map<String, dynamic>.from(data['seller'] as Map) : <String, dynamic>{};
+  String get note => toS(data['note']);
+  String get terms => toS(data['terms']);
+  String get rib => toS(data['rib']);
+  String get currency => toS(data['currency']).isEmpty ? 'دج' : toS(data['currency']);
+  List<String> get receipts => data['receipts'] is List ? (data['receipts'] as List).map((e) => toS(e)).toList() : <String>[];
+
+  factory OInvoice.fromRow(Map<String, dynamic> r) {
+    final d = r['data'] is Map ? Map<String, dynamic>.from(r['data'] as Map) : <String, dynamic>{};
+    return OInvoice(
+      id: toS(r['id']),
+      no: toS(r['no']),
+      shopId: toS(r['shop_id']),
+      ts: _ms(r['ts']),
+      dueTs: _ms(r['due_ts']),
+      status: toS(r['status']).isEmpty ? 'unpaid' : toS(r['status']),
+      ht: toD(r['ht']),
+      tva: toD(r['tva']),
+      ttc: toD(r['ttc']),
+      data: d,
+    );
+  }
+}
+
+
+// ───────────────────────── العروض والطلبات عن بُعد ─────────────────────────
+/// مكوّن في باقة: منتج وكميته
+class OfferItem {
+  const OfferItem(this.pid, this.qty);
+  final String pid;
+  final double qty;
+}
+
+/// عرض: free = اشترِ X والمجاني Y · tier = سعر أرخص من كمية معيّنة · bundle = باقة بسعر خاص
+class OOffer {
+  OOffer({
+    required this.id,
+    required this.kind,
+    this.active = true,
+    this.from = 0,
+    this.to = 0,
+    this.pid = '',
+    this.buy = 0,
+    this.free = 0,
+    this.minQty = 0,
+    this.price = 0,
+    this.name = '',
+    this.items = const <OfferItem>[],
+    this.raw = kNoRaw,
+  });
+  final String id;
+  final String kind;
+  final bool active;
+  final int from; // بداية الصلاحية (ms) · 0 = فورًا
+  final int to; // نهاية الصلاحية (ms) · 0 = بلا نهاية
+  final String pid;
+  final double buy;
+  final double free;
+  final double minQty;
+  final double price;
+  final String name;
+  final List<OfferItem> items;
+  final Map<String, dynamic> raw;
+
+  bool liveAt(int ms) => active && (from == 0 || from <= ms) && (to == 0 || to >= ms);
+  bool get expired => to != 0 && to < DateTime.now().millisecondsSinceEpoch;
+
+  factory OOffer.fromRow(Map<String, dynamic> r) {
+    final d = r['data'] is Map ? Map<String, dynamic>.from(r['data'] as Map) : <String, dynamic>{};
+    final its = <OfferItem>[];
+    if (d['items'] is List) {
+      for (final e in d['items'] as List) {
+        if (e is Map) its.add(OfferItem(toS(e['pid']), toD(e['qty'])));
+      }
+    }
+    return OOffer(
+      id: toS(r['id']),
+      kind: toS(d['kind']),
+      active: d['active'] != false && toS(d['active']) != 'false',
+      from: _ms(d['from']),
+      to: _ms(d['to']),
+      pid: toS(d['pid']),
+      buy: toD(d['buy']),
+      free: toD(d['free']),
+      minQty: toD(d['minQty']),
+      price: toD(d['price']),
+      name: toS(d['name']),
+      items: its,
+      raw: d,
+    );
+  }
+
+  Map<String, dynamic> toRow() {
+    final d = <String, dynamic>{
+      ...raw,
+      'kind': kind,
+      'active': active,
+      'from': from,
+      'to': to,
+      'price': price,
+    };
+    d.remove('pid');
+    d.remove('buy');
+    d.remove('free');
+    d.remove('minQty');
+    d.remove('name');
+    d.remove('items');
+    if (kind == 'free') {
+      d['pid'] = pid;
+      d['buy'] = buy;
+      d['free'] = free;
+      d.remove('price');
+    } else if (kind == 'tier') {
+      d['pid'] = pid;
+      d['minQty'] = minQty;
+    } else {
+      d['name'] = name;
+      d['items'] = <Map<String, dynamic>>[
+        for (final i in items) <String, dynamic>{'pid': i.pid, 'qty': i.qty},
+      ];
+    }
+    return <String, dynamic>{'id': id, 'data': d, 'deleted': false};
+  }
+}
+
+/// سطر في طلب (كما سعّره الخادم): سطر مجاني سعره 0، وسطور الباقة بأسعار موزّعة
+class OOrderLine {
+  const OOrderLine({required this.pid, required this.name, required this.qty, required this.price, required this.list, this.free = false, this.bundleName = '', this.unit = '', this.perBox = 0});
+  final String pid;
+  final String name;
+  final double qty;
+  final double price;
+  final double list;
+  final bool free;
+  final String bundleName;
+  final String unit;
+  final double perBox;
+  double get total => qty * price;
+}
+
+/// طلب جاء من محل عبر QR
+class OOrder {
+  OOrder({
+    required this.id,
+    required this.no,
+    required this.shopId,
+    required this.ts,
+    required this.status,
+    required this.total,
+    this.workerId = '',
+    this.day = '',
+    this.lines = const <OOrderLine>[],
+    this.note = '',
+    this.savings = 0,
+    this.shopName = '',
+    this.shopOwner = '',
+    this.shopPhone = '',
+    this.shopAddress = '',
+    this.shopPending = false,
+    this.rejectReason = '',
+    this.raw = kNoRaw,
+  });
+  final String id;
+  final String no;
+  final String shopId;
+  final int ts;
+  final String status; // new | accepted | delivered | rejected
+  final double total;
+  final String workerId;
+  final String day;
+  final List<OOrderLine> lines;
+  final String note;
+  final double savings;
+  final String shopName;
+  final String shopOwner;
+  final String shopPhone;
+  final String shopAddress;
+  final bool shopPending;
+  final String rejectReason;
+  final Map<String, dynamic> raw;
+
+  bool get isNew => status == 'new';
+  bool get isOpen => status == 'new' || status == 'accepted';
+  DateTime get time => DateTime.fromMillisecondsSinceEpoch(ts, isUtc: true).add(kTz);
+  int get itemCount => lines.where((l) => !l.free).length;
+  double get piecesTotal => lines.fold<double>(0, (a, l) => a + l.qty);
+
+  factory OOrder.fromRow(Map<String, dynamic> r) {
+    final d = r['data'] is Map ? Map<String, dynamic>.from(r['data'] as Map) : <String, dynamic>{};
+    final sh = d['shop'] is Map ? Map<String, dynamic>.from(d['shop'] as Map) : <String, dynamic>{};
+    final ls = <OOrderLine>[];
+    if (d['lines'] is List) {
+      for (final e in d['lines'] as List) {
+        if (e is! Map) continue;
+        ls.add(OOrderLine(
+          pid: toS(e['pid']),
+          name: toS(e['name']),
+          qty: toD(e['qty']),
+          price: toD(e['price']),
+          list: toD(e['list']),
+          free: e['free'] == true,
+          bundleName: toS(e['bundleName']),
+          unit: toS(e['unit']),
+          perBox: toD(e['perBox']),
+        ));
+      }
+    }
+    return OOrder(
+      id: toS(r['id']),
+      no: toS(r['no']),
+      shopId: toS(r['shop_id']),
+      ts: _ms(r['ts']),
+      status: toS(r['status']).isEmpty ? 'new' : toS(r['status']),
+      total: toD(r['total']),
+      workerId: toS(r['worker_id']),
+      day: toS(r['day']),
+      lines: ls,
+      note: toS(d['note']),
+      savings: toD(d['savings']),
+      shopName: toS(sh['name']),
+      shopOwner: toS(sh['owner']),
+      shopPhone: toS(sh['phone']),
+      shopAddress: toS(sh['address']),
+      shopPending: sh['pending'] == true,
+      rejectReason: toS(d['reason']),
+      raw: d,
+    );
+  }
 }

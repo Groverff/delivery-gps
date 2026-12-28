@@ -115,7 +115,7 @@ class IconAction extends StatelessWidget {
                 border: Border.all(color: primary ? Colors.transparent : C.line),
                 boxShadow: primary ? <BoxShadow>[BoxShadow(color: C.violet.withValues(alpha: 0.45), blurRadius: 18, offset: const Offset(0, 6))] : null,
               ),
-              child: Icon(icon, color: color ?? (primary ? Colors.white : C.violetL), size: size * 0.46),
+              child: Icon(icon, color: color ?? (primary ? C.onBrand : C.violetL), size: size * 0.46),
             ),
             if (label != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(label!, style: tx(11, c: C.dim))),
           ],
@@ -138,6 +138,8 @@ class BigButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null && !busy;
+    // نص الزر الأحمر (danger) يبقى أبيض في كل الهويات؛ غيره يستعمل لون «فوق العلامة».
+    final fg = danger ? Colors.white : C.onBrand;
     return Pressable(
       onTap: enabled
           ? () {
@@ -157,13 +159,13 @@ class BigButton extends StatelessWidget {
           ),
           child: Center(
             child: busy
-                ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.6, color: Colors.white))
+                ? SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.6, color: fg))
                 : Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Icon(icon, color: Colors.white, size: 24),
+                      Icon(icon, color: fg, size: 24),
                       const SizedBox(width: 10),
-                      Text(label, style: tx(16, w: FontWeight.w600, c: Colors.white)),
+                      Text(label, style: tx(16, w: FontWeight.w600, c: fg)),
                     ],
                   ),
           ),

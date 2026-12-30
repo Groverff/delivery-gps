@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'club_screen.dart' show ShopClubSection;
 import 'ctx.dart';
 import 'haptics.dart';
 import 'home.dart';
@@ -239,6 +240,7 @@ class ShopScreen extends StatelessWidget {
               Row(children: <Widget>[
                 Expanded(child: _btn(Icons.qr_code_2_rounded, 'رمز QR للطلب عن بُعد', () => pushScreen(context, ShopQrScreen(shopId: s.id)))),
               ]),
+              if (!s.isMall) ShopClubSection(key: ValueKey<String>('club-${s.id}'), shop: s, st: st),
               if (mall != null) ...<Widget>[
                 const SectionTitle('داخل مول'),
                 ShopTile(shop: mall, st: st),

@@ -100,7 +100,7 @@ double _r4(double x) {
 
 /// سطر في السلة بعد تطبيق العروض (سطر المجاني سعره 0)
 class QLine {
-  const QLine({required this.pid, required this.name, required this.company, required this.unit, required this.qty, required this.price, required this.list, this.free = false, this.bundleId = '', this.bundleName = '', this.offer = ''});
+  const QLine({required this.pid, required this.name, required this.company, required this.unit, required this.qty, required this.price, required this.list, this.free = false, this.bundleId = '', this.bundleName = '', this.offer = '', this.manual = false, this.vpct = 0});
   final String pid;
   final String name;
   final String company;
@@ -112,7 +112,10 @@ class QLine {
   final String bundleId;
   final String bundleName;
   final String offer; // '' | tier | free | bundle
+  final bool manual; // سعر عدّله العامل بيده (لا تُطبَّق عليه القسيمة)
+  final double vpct; // نسبة قسيمة المحل المطبّقة على هذا السطر
   double get total => qty * price;
+  QLine withVoucher(double pct) => QLine(pid: pid, name: name, company: company, unit: unit, qty: qty, price: r2(price * (1 - pct / 100)), list: list, free: free, bundleId: bundleId, bundleName: bundleName, offer: offer, manual: manual, vpct: pct);
 }
 
 class Quote {
@@ -133,7 +136,8 @@ class Quote {
 }
 
 /// يسعّر سلة: [items] منتج→قطع، [bundles] معرّف عرض→عدد. [listPrice] سعر القائمة لهذا المحل.
-/// [manual] أسعار عدّلها العامل بيده (لا يُطبَّق عليها سعر الكمية).
+/// [manual] أسعار عدّلها العامل بيده (لا يُطبَّق عليها سعر الكمية ولا القسيمة).
+/// [voucherPct] نسبة قسيمة المحل (طلب عن بُعد، null = بلا قسيمة): تُخصم من كل سطر مدفوع كما يفعل apply_voucher في الخادم (من 0 إلى 50%).
 Quote priceCart({
   required List<Product> products,
   required double Function(Product) listPrice,
@@ -142,6 +146,7 @@ Quote priceCart({
   required List<Offer> offers,
   required int nowMs,
   Map<String, double> manual = const <String, double>{},
+  double? voucherPct,
 }) {
   final byId = <String, Product>{for (final p in products) p.id: p};
   final live = offers.where((o) => o.liveAt(nowMs)).toList();
@@ -175,7 +180,7 @@ Quote priceCart({
         if (x > fq) fq = x;
       }
     }
-    lines.add(QLine(pid: p.id, name: p.name, company: p.company, unit: p.unit, qty: q, price: pz, list: lp, offer: offerKind));
+    lines.add(QLine(pid: p.id, name: p.name, company: p.company, unit: p.unit, qty: q, price: pz, list: lp, offer: offerKind, manual: man != null));
     total += q * pz;
     ltotal += (q + fq) * lp;
     if (fq > 0) {
@@ -226,6 +231,15 @@ Quote priceCart({
     }
     total += acc;
     ltotal += s;
+  }
+  if (voucherPct != null) {
+    final vp = voucherPct > 50 ? 50.0 : (voucherPct < 0 ? 0.0 : voucherPct);
+    total = 0;
+    for (var i = 0; i < lines.length; i++) {
+      final l = lines[i];
+      if (l.price > 0 && !l.manual) lines[i] = l.withVoucher(vp);
+      total += lines[i].qty * lines[i].price;
+    }
   }
   return Quote(lines, r2(total), r2(ltotal));
 }

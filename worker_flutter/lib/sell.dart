@@ -68,6 +68,9 @@ class _SellScreenState extends State<SellScreen> {
   bool _busy = false;
   String _orderId = ''; // طلب عن بُعد محمَّل في هذا البيع
   String _orderTaskId = '';
+  String _vKind = ''; // قسيمة المحل المرفقة بالطلب: pct | gift
+  double _vValue = 0;
+  String _vLabel = '';
   Timer? _tick;
 
   @override
@@ -93,6 +96,7 @@ class _SellScreenState extends State<SellScreen> {
         offers: st.offers,
         nowMs: DateTime.now().millisecondsSinceEpoch,
         manual: _price,
+        voucherPct: _vKind == 'pct' ? _vValue : null,
       );
 
   double _totalOf(Quote q) {
@@ -211,6 +215,18 @@ class _SellScreenState extends State<SellScreen> {
     }
     _orderId = toS(t['orderId']);
     _orderTaskId = toS(t['id']);
+    _vKind = '';
+    _vValue = 0;
+    _vLabel = '';
+    if (req is Map && req['voucher'] is Map) {
+      final v = req['voucher'] as Map;
+      final k = toS(v['kind']);
+      if (k == 'pct' || k == 'gift') {
+        _vKind = k;
+        _vValue = toD(v['value']);
+        _vLabel = toS(v['label']);
+      }
+    }
     Hx.light();
     setState(() {});
     if (short.isNotEmpty) toast(context, 'ينقص في السيارة: ${short.join('، ')}', bad: true);
@@ -247,6 +263,9 @@ class _SellScreenState extends State<SellScreen> {
     _qty.removeWhere((k, v) => v <= 0);
     _orderId = '';
     _orderTaskId = '';
+    _vKind = '';
+    _vValue = 0;
+    _vLabel = '';
     Hx.light();
     setState(() {});
     toast(context, skipped == 0 ? 'تمت إعادة آخر طلب' : 'أُعيد الطلب، وتعذّر $skipped صنف (غير متوفر في السيارة)', bad: skipped > 0);
@@ -433,7 +452,14 @@ class _SellScreenState extends State<SellScreen> {
       ));
     }
     if (_orderId.isNotEmpty) {
-      out.add(Padding(padding: const EdgeInsets.only(bottom: 10), child: Align(alignment: AlignmentDirectional.centerStart, child: Tag('تسليم طلب عن بُعد — يُغلق الطلب تلقائيًا', color: C.ok, icon: Icons.verified_rounded))));
+      out.add(Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Wrap(spacing: 8, runSpacing: 6, children: <Widget>[
+          Tag('تسليم طلب عن بُعد — يُغلق الطلب تلقائيًا', color: C.ok, icon: Icons.verified_rounded),
+          if (_vKind == 'pct' && _vValue > 0) Tag('قسيمة المحل −${qtyStr(_vValue > 50 ? 50 : _vValue)}%${_vLabel.isEmpty ? '' : ' · $_vLabel'}', color: C.warn, icon: Icons.confirmation_number_rounded),
+          if (_vKind == 'gift') Tag('سلّم الهدية: ${_vLabel.isEmpty ? 'مكافأة المحل' : _vLabel}', color: C.warn, icon: Icons.card_giftcard_rounded),
+        ]),
+      ));
     }
     if (last != null && cartEmpty && _orderId.isEmpty) {
       out.add(Padding(

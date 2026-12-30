@@ -45,6 +45,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool ordersMissing = false;
   Set<String>? _knownNew;
 
+  /// بطاقة الشريك (ترحيل 010): محلات حان وقت تذكيرها + ملاحظات المحلات المفتوحة
+  List<DueShop> dueShops = <DueShop>[];
+  List<ShopIssue> issues = <ShopIssue>[];
+  bool clubMissing = false;
+  DateTime? _clubAt;
+
   final Map<String, Map<String, Map<String, dynamic>>> _rows = <String, Map<String, Map<String, dynamic>>>{
     'workers': <String, Map<String, dynamic>>{},
     'shops': <String, Map<String, dynamic>>{},
@@ -260,6 +266,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       await _pullVans();
       await _pullSettings();
       await _pullOrdersOffers();
+      await _pullClub();
       online = true;
       lastError = null;
       lastSync = DateTime.now();
@@ -453,6 +460,54 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (e.message == 'session_lost' || e.status == 401) rethrow;
       ordersMissing = true;
     }
+  }
+
+  /// يجلب قائمة التذكير وملاحظات المحلات. نادرًا (كل 4 دقائق) كي لا يثقل كل مزامنة.
+  Future<void> _pullClub({bool force = false}) async {
+    final now = DateTime.now();
+    if (!force && _clubAt != null && now.difference(_clubAt!) < const Duration(minutes: 4)) return;
+    _clubAt = now;
+    try {
+      final d = await api.rpc('o_due_shops');
+      dueShops = d is List ? d.map(DueShop.fromJson).whereType<DueShop>().toList() : <DueShop>[];
+      clubMissing = false;
+    } on ApiError catch (e) {
+      if (e.message == 'session_lost' || e.status == 401) rethrow;
+      clubMissing = true;
+      dueShops = <DueShop>[];
+    }
+    try {
+      final key = Uri.encodeQueryComponent('data->shopAck->>kind');
+      final rows = await api.select('sales', 'select=id,ts,shop_id,total,data&deleted=eq.false&$key=eq.issue&order=ts.desc&limit=60');
+      issues = rows.map(ShopIssue.fromRow).whereType<ShopIssue>().toList();
+    } on ApiError catch (e) {
+      if (e.message == 'session_lost' || e.status == 401) rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> shopClub(String shopId) async {
+    final d = await api.rpc('o_shop_club', <String, dynamic>{'p_shop': shopId});
+    return d is Map ? Map<String, dynamic>.from(d) : <String, dynamic>{};
+  }
+
+  Future<void> grantVoucher(String shopId, String kind, double value, String label, int days) async {
+    await api.rpc('o_grant_voucher', <String, dynamic>{'p_shop': shopId, 'p_kind': kind, 'p_value': value, 'p_label': label, 'p_days': days});
+  }
+
+  Future<void> voidVoucher(String id) async {
+    await api.rpc('o_void_voucher', <String, dynamic>{'p_id': id});
+  }
+
+  /// pin = null يحذف الرقم السري وينهي جلسات المحل
+  Future<void> setShopPin(String shopId, String? pin) async {
+    await api.rpc('o_set_shop_pin', <String, dynamic>{'p_shop': shopId, 'p_pin': pin});
+  }
+
+  Future<void> resolveIssue(String saleId, String reply) async {
+    await api.rpc('o_ack_resolve', <String, dynamic>{'p_sale': saleId, 'p_reply': reply});
+    issues = issues.where((e) => e.id != saleId).toList();
+    notifyListeners();
+    await _after();
   }
 
   // ───────── الحفظ (يتطلب إنترنت) ─────────

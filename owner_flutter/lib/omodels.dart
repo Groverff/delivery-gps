@@ -362,7 +362,7 @@ class OProduct {
 
 // ───────────────────────── مبيعات وتحصيل وموقع حي ─────────────────────────
 class OSale {
-  OSale({required this.id, required this.ts, required this.workerId, required this.shopId, required this.total, required this.paid, required this.lines, this.receiptNo = '', this.invoiceNo = ''});
+  OSale({required this.id, required this.ts, required this.workerId, required this.shopId, required this.total, required this.paid, required this.lines, this.receiptNo = '', this.invoiceNo = '', this.ackKind = '', this.ackNote = '', this.ackAt = 0, this.ackResolved = false});
   final String id;
   final int ts;
   final String workerId;
@@ -372,6 +372,11 @@ class OSale {
   final List<Map<String, dynamic>> lines;
   final String receiptNo;
   final String invoiceNo; // رقم الفاتورة إن كان الوصل مفوترًا
+  final String ackKind; // ردّ المحل على الوصل: '' | ok (أكّد الاستلام) | issue (ملاحظة)
+  final String ackNote;
+  final int ackAt;
+  final bool ackResolved;
+  bool get hasOpenIssue => ackKind == 'issue' && !ackResolved;
 
   DateTime get time => DateTime.fromMillisecondsSinceEpoch(ts);
 
@@ -393,7 +398,46 @@ class OSale {
       lines: ls,
       receiptNo: toS(d['receiptNo']),
       invoiceNo: toS(d['invoiceNo']),
+      ackKind: d['shopAck'] is Map ? toS((d['shopAck'] as Map)['kind']) : '',
+      ackNote: d['shopAck'] is Map ? toS((d['shopAck'] as Map)['note']) : '',
+      ackAt: d['shopAck'] is Map ? _ms((d['shopAck'] as Map)['at']) : 0,
+      ackResolved: d['shopAck'] is Map && (d['shopAck'] as Map)['resolved'] == true,
     );
+  }
+}
+
+/// محل حان وقت تذكيره: مرّ على آخر شراء له أكثر من وتيرته المعتادة
+class DueShop {
+  const DueShop({required this.shopId, required this.n, required this.gap, required this.since});
+  final String shopId;
+  final int n;
+  final double gap;
+  final int since;
+
+  static DueShop? fromJson(dynamic j) {
+    if (j is! Map) return null;
+    final id = toS(j['shopId']);
+    if (id.isEmpty) return null;
+    return DueShop(shopId: id, n: _ms(j['n']), gap: toD(j['gap']), since: _ms(j['since']));
+  }
+}
+
+/// ملاحظة كتبها محل على وصل (نقص، تلف، سعر…) وما زالت بلا حل
+class ShopIssue {
+  const ShopIssue({required this.id, required this.shopId, required this.ts, required this.total, required this.receiptNo, required this.note, required this.at});
+  final String id;
+  final String shopId;
+  final int ts;
+  final double total;
+  final String receiptNo;
+  final String note;
+  final int at;
+
+  static ShopIssue? fromRow(Map<String, dynamic> r) {
+    final d = r['data'] is Map ? Map<String, dynamic>.from(r['data'] as Map) : <String, dynamic>{};
+    final a = d['shopAck'] is Map ? Map<String, dynamic>.from(d['shopAck'] as Map) : <String, dynamic>{};
+    if (toS(a['kind']) != 'issue' || a['resolved'] == true) return null;
+    return ShopIssue(id: toS(r['id']), shopId: toS(r['shop_id']), ts: _ms(r['ts']), total: toD(r['total']), receiptNo: toS(d['receiptNo']), note: toS(a['note']), at: _ms(a['at']));
   }
 }
 

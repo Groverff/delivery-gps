@@ -50,6 +50,14 @@ String errText(Object e) {
     if (m == 'bad_day') return 'اليوم غير صالح';
     if (m == 'offer_expired') return 'انتهى أحد العروض في الطلب';
     if (m.contains('o_accept_order') || m.contains('o_shop_code') || m.contains('o_set_order') || m.contains('relation "orders"') || m.contains('relation "offers"')) return 'الطلبات عن بُعد غير مفعّلة بعد. شغّل ملف migrate-009-orders.sql في Supabase مرة واحدة';
+    if (m == 'bad_pin_format') return 'الرقم السري من 4 إلى 6 أرقام';
+    if (m == 'no_such_issue') return 'لم أجد هذه الملاحظة (ربما حُلّت). حدّث الشاشة';
+    if (m == 'voucher_reserved') return 'القسيمة محجوزة لطلب قيد المعالجة. عالج الطلب أولًا';
+    if (m == 'no_such_voucher') return 'القسيمة غير موجودة';
+    if (m == 'label_required') return 'اكتب اسم الهدية';
+    if (m == 'bad_value') return 'نسبة الخصم بين 1 و50';
+    if (m == 'bad_kind') return 'نوع القسيمة غير صالح';
+    if (m.contains('o_shop_club') || m.contains('o_grant_voucher') || m.contains('o_set_shop_pin') || m.contains('o_due_shops') || m.contains('o_ack_resolve')) return 'بطاقة الشريك غير مفعّلة بعد. شغّل ملف migrate-010-partner.sql في Supabase مرة واحدة';
     if (m == 'no_such_worker') return 'العامل غير موجود';
     if (m == 'no_such_product') return 'المنتج غير موجود';
     if (l.contains('bucket not found')) return 'مخزن الصور غير مفعّل. شغّل ملف migrate-004-photos.sql في Supabase';

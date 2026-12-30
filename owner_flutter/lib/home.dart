@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'ctx.dart';
+import 'club_screen.dart';
 import 'dash.dart';
 import 'haptics.dart';
 import 'invoices_screen.dart';
@@ -149,6 +150,11 @@ class HomeTab extends StatelessWidget {
     for (final op in st.workerDeleted.take(3)) {
       out.add(_Alert(Icons.delete_sweep_rounded, C.bad, wdelTitle(st, op), wdelSub(st, op), () => showWorkerDeletedSheet(context, st, op)));
     }
+    if (st.issues.isNotEmpty) {
+      final i = st.issues.first;
+      final sh = st.shopById(i.shopId);
+      out.add(_Alert(Icons.report_problem_rounded, C.warn, '${st.issues.length} ${st.issues.length == 1 ? 'ملاحظة' : 'ملاحظات'} من المحلات على وصولات', '${sh == null ? '' : '${st.placeName(sh)}: '}${i.note}', () => pushScreen(context, const IssuesScreen())));
+    }
     for (final w in st.workers) {
       if (!w.active) continue;
       final s = st.statusOf(w);
@@ -251,6 +257,23 @@ class HomeTab extends StatelessWidget {
                         const SizedBox(width: 12),
                         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[Text('${st.newOrders} ${st.newOrders == 1 ? 'طلب جديد' : 'طلبات جديدة'} من المحلات', style: tx(15, w: FontWeight.w700)), Text('بانتظار قبولك وإسنادها لعامل', style: tx(12, c: C.dim))])),
                         const LivePill('جديد'),
+                      ],
+                    ),
+                  ),
+                ),
+              if (st.dueShops.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: DCard(
+                    radius: 22,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    onTap: () => pushScreen(context, const DueShopsScreen()),
+                    child: Row(
+                      children: <Widget>[
+                        const Icon(Icons.notifications_active_rounded, color: C.warn, size: 26),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[Text('${st.dueShops.length} ${st.dueShops.length == 1 ? 'محل' : 'محلات'} حان وقت تذكيرها', style: tx(15, w: FontWeight.w700)), Text('تأخّرت عن وتيرة شرائها المعتادة', style: tx(12, c: C.dim))])),
+                        const Icon(Icons.chevron_left_rounded, color: C.faint),
                       ],
                     ),
                   ),

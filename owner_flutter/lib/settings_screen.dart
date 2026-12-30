@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'club_screen.dart';
 import 'ctx.dart';
 import 'haptics.dart';
+import 'home.dart' show pushScreen;
 import 'theme.dart';
 import 'ui.dart';
 import 'util.dart';
@@ -119,6 +121,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
         children: <Widget>[
+          Pressable(
+            onTap: () {
+              Hx.tap();
+              pushScreen(context, const ClubScreen());
+            },
+            child: GlassBox(
+              tint: C.lime,
+              radius: 22,
+              child: Row(
+                children: <Widget>[
+                  const Icon(Icons.workspace_premium_rounded, color: C.lime, size: 28),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[Text('نادي الشركاء والمكافآت', style: tx(15, w: FontWeight.w700)), Text(toS(st.settings['loyalty'] is Map ? (st.settings['loyalty'] as Map)['on'] : '') == 'true' ? 'مفعّل — اضغط لتعديل المستويات والمكافآت' : 'مستويات وخصومات وهدايا حسب مشتريات كل محل', style: tx(12, c: C.dim))])),
+                  const Icon(Icons.chevron_left_rounded, color: C.faint),
+                ],
+              ),
+            ),
+          ),
           const SectionTitle('بيانات شركتك (تظهر على وصل العامل)'),
           Field(ctl: _name, label: 'اسم الشركة', icon: Icons.business_rounded),
           Field(ctl: _phone, label: 'الهاتف', icon: Icons.call_rounded, phone: true, ltr: true),

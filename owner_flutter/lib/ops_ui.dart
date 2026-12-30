@@ -64,6 +64,8 @@ class OpTile extends StatelessWidget {
                 children: <Widget>[
                   Text(op.isSale ? money(op.amount) : '+${money(op.amount)}', style: tx(15, w: FontWeight.w700, c: op.isSale ? C.text : C.ok)),
                   if (rest > 0.5) Text('متبقّي ${money(rest)}', style: tx(10.5, c: C.warn)),
+                  if (op.isSale && op.sale!.ackKind == 'ok') Row(mainAxisSize: MainAxisSize.min, children: <Widget>[const Icon(Icons.verified_rounded, size: 12, color: C.ok), const SizedBox(width: 3), Text('أكّد الاستلام', style: tx(10.5, c: C.ok))]),
+                  if (op.isSale && op.sale!.hasOpenIssue) Row(mainAxisSize: MainAxisSize.min, children: <Widget>[const Icon(Icons.report_problem_rounded, size: 12, color: C.warn), const SizedBox(width: 3), Text('ملاحظة من المحل', style: tx(10.5, c: C.warn))]),
                 ],
               ),
               const SizedBox(width: 4),

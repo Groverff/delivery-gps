@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'ctx.dart';
 import 'fx.dart';
+import 'gauges.dart';
 import 'haptics.dart';
 import 'map_screen.dart';
 import 'models.dart';
@@ -539,13 +540,7 @@ class _VanTabState extends State<VanTab> {
               ],
             ),
             const SizedBox(height: 10),
-            Row(
-              children: <Widget>[
-                Kpi(icon: Icons.inventory_2_rounded, value: '$kinds', caption: 'صنف في السيارة'),
-                const SizedBox(width: 10),
-                Kpi(icon: Icons.account_balance_wallet_rounded, value: money(value), caption: 'القيمة ${st.currency}'),
-              ],
-            ),
+            _vanHero(st, all, kinds, value),
             const SizedBox(height: 12),
             if (_edit) ...<Widget>[
               Text('اكتب الكمية الموجودة فعلًا في سيارتك لكل صنف، ثم اضغط حفظ.', style: tx(12.5, c: C.dim, h: 1.5)),
@@ -571,10 +566,77 @@ class _VanTabState extends State<VanTab> {
               ),
             if (all.isEmpty)
               GlassBox(child: Row(children: <Widget>[const Icon(Icons.inbox_rounded, color: C.dim), const SizedBox(width: 10), Expanded(child: Text('لا توجد منتجات مخصّصة لك بعد. اطلب من المالك إضافتها.', style: tx(13.5, c: C.dim, h: 1.5)))])),
-            for (final p in shown) _row(st, p),
+            if (_edit)
+              for (final p in shown) _row(st, p)
+            else if (shown.isNotEmpty)
+              CargoGrid(
+                lowAt: 3,
+                slots: <CargoSlot>[
+                  for (final p in shown)
+                    CargoSlot(name: p.name, qty: st.vanQty(p.id) < 0 ? 0.0 : st.vanQty(p.id), unit: p.unit, photo: p.photo, note: boxText(st.vanQty(p.id) < 0 ? 0.0 : st.vanQty(p.id), st.boxOf(p))),
+                ],
+                onTap: (i) {
+                  Hx.tap();
+                  setState(() => _edit = true);
+                },
+              ),
           ],
         );
       },
+    );
+  }
+
+  /// بطاقة رأس: عدّاد تعبئة السيارة + شريط حصص الأصناف بقيمتها
+  Widget _vanHero(AppState st, List<Product> all, int kinds, double value) {
+    const palette = <Color>[C.violetL, C.glow, C.ok, C.warn, C.pink, C.dim];
+    final vals = <MapEntry<String, double>>[];
+    for (final p in all) {
+      final q = st.vanQty(p.id);
+      if (q > 0) vals.add(MapEntry<String, double>(p.name, q * (p.price > 0 ? p.price : 1)));
+    }
+    vals.sort((a, b) => b.value.compareTo(a.value));
+    final top = vals.take(5).toList();
+    var rest = 0.0;
+    for (var i = 5; i < vals.length; i++) {
+      rest += vals[i].value;
+    }
+    final segs = <LoadSeg>[
+      for (var i = 0; i < top.length; i++) LoadSeg(top[i].value, palette[i % palette.length]),
+      if (rest > 0) LoadSeg(rest, C.faint),
+    ];
+    return GlassBox(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+      child: Row(
+        children: <Widget>[
+          ArcGauge(value: kinds.toDouble(), max: all.isEmpty ? 1.0 : all.length.toDouble(), label: 'أصناف جاهزة', unit: 'من ${all.length}', size: 118, color: kinds == all.length ? C.ok : C.glow),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('قيمة الحمولة', style: tx(11.5, c: C.dim)),
+                CountUp(value: value, format: (v) => '${money(v)} ${st.currency}', style: tx(21, w: FontWeight.w800)),
+                const SizedBox(height: 10),
+                LoadBar(segs: segs),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  children: <Widget>[
+                    for (var i = 0; i < top.length && i < 3; i++)
+                      Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                        Container(width: 8, height: 8, decoration: BoxDecoration(color: palette[i % palette.length], shape: BoxShape.circle)),
+                        const SizedBox(width: 4),
+                        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 84), child: Text(top[i].key, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(10.5, c: C.dim))),
+                      ]),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

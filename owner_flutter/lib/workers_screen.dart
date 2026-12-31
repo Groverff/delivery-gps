@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'fx.dart';
+import 'cmd.dart';
 import 'ctx.dart';
+import 'gauges.dart';
 import 'haptics.dart';
 import 'home.dart';
 import 'launch.dart';
@@ -17,6 +19,8 @@ import 'ui.dart';
 import 'util.dart';
 import 'van_screen.dart';
 import 'widgets.dart';
+
+const List<Color> _kPalette = <Color>[C.glow, C.violetL, C.ok, C.warn, C.pink, C.dim, C.info];
 
 const List<String> kWorkerColors = <String>['#8B5CF6', '#F472B6', '#34D399', '#FBBF24', '#60A5FA', '#FB923C', '#22D3EE', '#F87171'];
 
@@ -86,8 +90,15 @@ class WorkerCard extends StatelessWidget {
 }
 
 // ───────────────────────── قائمة العمال ─────────────────────────
-class WorkersTab extends StatelessWidget {
+class WorkersTab extends StatefulWidget {
   const WorkersTab({super.key});
+
+  @override
+  State<WorkersTab> createState() => _WorkersTabState();
+}
+
+class _WorkersTabState extends State<WorkersTab> {
+  static bool _board = false;
 
   @override
   Widget build(BuildContext context) {
@@ -106,6 +117,11 @@ class WorkersTab extends StatelessWidget {
                 ],
               ),
             ),
+            if (st.workers.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                child: SegTabs(labels: const <String>['قائمة', 'لوحة'], icons: const <IconData>[Icons.view_agenda_rounded, Icons.view_column_rounded], index: _board ? 1 : 0, onChanged: (i) => setState(() => _board = i == 1)),
+              ),
             Expanded(
               child: st.workers.isEmpty
                   ? EmptyState(icon: Icons.groups_rounded, title: 'لا يوجد عمال بعد', hint: 'أضف عاملًا بصورته واسمه، ثم أعطه رمز الدخول ليربط جهازه.', action: SizedBox(width: 220, child: BigButton(icon: Icons.person_add_rounded, label: 'إضافة عامل', height: 50, onTap: () => pushScreen(context, const WorkerFormScreen()))))
@@ -114,8 +130,14 @@ class WorkersTab extends StatelessWidget {
                       backgroundColor: C.surface2,
                       onRefresh: () => st.sync(),
                       child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
-                        children: <Widget>[for (final w in st.workers) WorkerCard(w: w, st: st)],
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(_board ? 0 : 16, 8, _board ? 0 : 16, 120),
+                        children: <Widget>[
+                          if (_board)
+                            WorkersBoard(st: st, onOpen: (w) => pushScreen(context, WorkerScreen(id: w.id)))
+                          else
+                            for (final w in st.workers) WorkerCard(w: w, st: st),
+                        ],
                       ),
                     ),
             ),
@@ -127,9 +149,17 @@ class WorkersTab extends StatelessWidget {
 }
 
 // ───────────────────────── صفحة عامل ─────────────────────────
-class WorkerScreen extends StatelessWidget {
+class WorkerScreen extends StatefulWidget {
   const WorkerScreen({super.key, required this.id});
   final String id;
+
+  @override
+  State<WorkerScreen> createState() => _WorkerScreenState();
+}
+
+class _WorkerScreenState extends State<WorkerScreen> {
+  int _tab = 0;
+  String get id => widget.id;
 
   Future<void> _delete(BuildContext context, AppState st, OWorker w) async {
     final ok = await confirmBox(context, 'حذف ${w.name}؟', 'يُخفى العامل من القوائم. مبيعاته السابقة تبقى محفوظة.', ok: 'حذف', danger: true);
@@ -186,6 +216,11 @@ class WorkerScreen extends StatelessWidget {
                 if (!w.active) const Tag('موقوف', color: C.bad),
               ])),
               const SizedBox(height: 14),
+              SegTabs(labels: const <String>['نظرة عامة', 'الحمولة', 'العمليات'], icons: const <IconData>[Icons.dashboard_rounded, Icons.inventory_2_rounded, Icons.receipt_long_rounded], index: _tab, onChanged: (i) => setState(() => _tab = i)),
+              const SizedBox(height: 14),
+              if (_tab == 0) ...<Widget>[
+              _gaugesCard(st, w, l, s),
+              const SizedBox(height: 12),
               Row(children: <Widget>[
                 Kpi(icon: Icons.payments_rounded, value: money(st.workerTotalToday(w.id)), caption: 'مبيعات اليوم', color: C.ok),
                 const SizedBox(width: 10),
@@ -238,25 +273,47 @@ class WorkerScreen extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(child: _smallBtn(Icons.call_rounded, 'اتصال', w.phone.isEmpty ? null : () => callPhone(w.phone))),
               ]),
-              SectionTitle('بضاعة السيارة${st.vanKinds(w.id) > 0 ? ' (${st.vanKinds(w.id)})' : ''}'),
-              _vanBox(context, st, w),
               if (w.communes.isNotEmpty) ...<Widget>[
                 const SectionTitle('البلديات المكلّف بها'),
                 Wrap(spacing: 8, runSpacing: 8, children: <Widget>[for (final c in w.communes) Tag(st.communes.nameOf(c), color: st.communes.byIdOrNull(c)?.color ?? C.violetL, icon: Icons.place_rounded)]),
               ],
-              SectionTitle('عمليات اليوم (${todayOps.length})'),
-              if (todayOps.isEmpty) Padding(padding: const EdgeInsets.all(12), child: Text('لا عمليات اليوم بعد.', textAlign: TextAlign.center, style: tx(13, c: C.dim))),
-              if (todayOps.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 8), child: Text('اضغط على أي عملية لعرض تفاصيلها أو حذفها إن كانت خاطئة.', style: tx(11.5, c: C.faint))),
-              for (final o in todayOps.take(30)) OpTile(op: o, st: st, showWorker: false),
               const SizedBox(height: 18),
               Pressable(
                 onTap: () => _delete(context, st, w),
                 child: Center(child: Text('حذف العامل', style: tx(13.5, c: C.bad))),
               ),
+              ] else if (_tab == 1) ...<Widget>[
+              SectionTitle('بضاعة السيارة${st.vanKinds(w.id) > 0 ? ' (${st.vanKinds(w.id)})' : ''}'),
+              _vanBox(context, st, w),
+              ] else ...<Widget>[
+              SectionTitle('عمليات اليوم (${todayOps.length})'),
+              if (todayOps.isEmpty) Padding(padding: const EdgeInsets.all(12), child: Text('لا عمليات اليوم بعد.', textAlign: TextAlign.center, style: tx(13, c: C.dim))),
+              if (todayOps.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 8), child: Text('اضغط على أي عملية لعرض تفاصيلها أو حذفها إن كانت خاطئة.', style: tx(11.5, c: C.faint))),
+              for (var i = 0; i < todayOps.take(30).length; i++)
+                RailItem(first: i == 0, last: i == todayOps.take(30).length - 1, dot: todayOps[i].isSale ? C.glow : C.ok, child: OpTile(op: todayOps[i], st: st, showWorker: false)),
+              ],
             ],
           ),
         );
       },
+    );
+  }
+
+  /// عدّادان: السرعة الآن (من الموقع الحي) ونسبة الهدف أو التحصيل لهذا العامل اليوم
+  Widget _gaugesCard(AppState st, OWorker w, OLive? l, WStatus s) {
+    final live = l != null && l.shift && (s.kind == 'moving' || s.kind == 'live');
+    final kmh = live ? (l?.speed ?? 0.0) * 3.6 : 0.0;
+    final pr = workerProgress(st, w);
+    return GlassBox(
+      radius: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: <Widget>[
+          ArcGauge(value: kmh, max: 120, label: 'السرعة', unit: 'كم/س', size: 136, zones: true, needle: true),
+          ArcGauge(value: pr.pct, max: 100, label: pr.hasTarget ? 'من الهدف' : 'نسبة التحصيل', unit: '%', size: 136, color: pr.pct >= 70 ? C.ok : C.warn),
+        ],
+      ),
     );
   }
 
@@ -288,16 +345,18 @@ class WorkerScreen extends StatelessWidget {
               ]),
             )
           else ...<Widget>[
-            for (final e in rows)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(children: <Widget>[
-                  PhotoThumb(path: st.productById(e.key)?.photo ?? '', icon: Icons.inventory_2_rounded, color: C.violetL, size: 38, radius: 12),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(st.productById(e.key)?.name ?? 'منتج محذوف', maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(13.5, w: FontWeight.w500))),
-                  Text('${qtyStr(e.value)} ${st.productById(e.key)?.unit ?? ''}', style: tx(13.5, w: FontWeight.w700, c: C.glow)),
-                ]),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: LoadBar(segs: <LoadSeg>[for (var i = 0; i < rows.length; i++) LoadSeg(rows[i].value * ((st.productById(rows[i].key)?.price ?? 0) > 0 ? st.productById(rows[i].key)!.price : 1), _kPalette[i % _kPalette.length])]),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: CargoGrid(
+                slots: <CargoSlot>[
+                  for (final e in rows) CargoSlot(name: st.productById(e.key)?.name ?? 'منتج محذوف', qty: e.value, unit: st.productById(e.key)?.unit ?? '', photo: st.productById(e.key)?.photo ?? ''),
+                ],
               ),
+            ),
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Text('قيمتها بسعر البيع: ${moneyOf(st, st.vanValue(w.id))}', style: tx(11.5, c: C.dim)),

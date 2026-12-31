@@ -16,7 +16,9 @@ import 'package:maplibre_gl/maplibre_gl.dart'
         MapLibreMapController,
         SymbolLayerProperties;
 
+import 'cmd.dart';
 import 'ctx.dart';
+import 'gauges.dart';
 import 'haptics.dart';
 import 'home.dart';
 import 'kinds.dart';
@@ -457,11 +459,7 @@ class _MapScreenState extends State<MapScreen> {
       if (w == null) return const SizedBox.shrink();
       final s = _st.statusOf(w);
       final l = _st.liveOf(w.id);
-      return GlassBox(
-        blur: true,
-        radius: 24,
-        padding: const EdgeInsets.all(12),
-        child: Row(
+      final head = Row(
           children: <Widget>[
             PhotoThumb(path: w.photo, icon: Icons.person_rounded, color: w.col, size: 56, radius: 18),
             const SizedBox(width: 12),
@@ -488,6 +486,30 @@ class _MapScreenState extends State<MapScreen> {
                 IconButton(onPressed: () => pushScreen(context, WorkerScreen(id: w.id)), icon: const Icon(Icons.open_in_new_rounded, color: C.violetL, size: 22), visualDensity: VisualDensity.compact),
               ],
             ),
+          ],
+      );
+      final pr = workerProgress(_st, w);
+      final live = l != null && l.shift && (s.kind == 'moving' || s.kind == 'live');
+      return GlassBox(
+        blur: true,
+        radius: 24,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            head,
+            if (l != null) ...<Widget>[
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: <Widget>[
+                  ArcGauge(value: live ? l.speed * 3.6 : 0.0, max: 120, label: 'السرعة', unit: 'كم/س', size: 96, zones: true, needle: true),
+                  ArcGauge(value: pr.pct, max: 100, label: pr.hasTarget ? 'من الهدف' : 'التحصيل', unit: '%', size: 96, color: pr.pct >= 70 ? C.ok : C.warn),
+                  ArcGauge(value: _st.vanKinds(w.id).toDouble(), max: _st.products.isEmpty ? 1.0 : _st.products.length.toDouble(), label: 'أصناف سيارته', size: 96, color: C.glow),
+                ],
+              ),
+            ],
           ],
         ),
       );

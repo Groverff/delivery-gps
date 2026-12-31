@@ -29,7 +29,7 @@ jobs:
           rm -rf build_app/lib build_app/test
           mkdir build_app/lib
           # الملفات المشتركة مع تطبيق العامل (الهوية والأدوات والإعداد)
-          for f in theme widgets pulse haptics util kinds disk api config photo sfx fx; do
+          for f in theme widgets pulse haptics util kinds disk api config photo sfx fx gauges; do
             cp "worker_flutter/lib/$f.dart" "build_app/lib/$f.dart"
           done
           cp owner_flutter/lib/*.dart build_app/lib/

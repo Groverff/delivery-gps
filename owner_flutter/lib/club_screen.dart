@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'fx.dart';
 import 'ctx.dart';
 import 'haptics.dart';
 import 'home.dart' show pushScreen;
@@ -172,7 +173,10 @@ class _ClubScreenState extends State<ClubScreen> {
         'loyalty': <String, dynamic>{'on': _on, 'tiers': tiers, 'rewards': rews},
       });
       Hx.heartbeat();
-      if (mounted) toast(context, _on ? 'تم حفظ قواعد النادي وتفعيله' : 'تم الحفظ (النادي متوقف)');
+      if (mounted) {
+        showSuccessBurst(context, label: 'تم الحفظ', sound: false);
+        toast(context, _on ? 'تم حفظ قواعد النادي وتفعيله' : 'تم الحفظ (النادي متوقف)');
+      }
     } catch (e) {
       Hx.warn();
       if (mounted) toast(context, errText(e), bad: true);
@@ -264,7 +268,7 @@ class _ClubScreenState extends State<ClubScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          SwitchListTile(
+          FxSwitchTile(
             value: _on,
             onChanged: (v) {
               Hx.tap();
@@ -639,7 +643,15 @@ class DueShopsScreen extends StatelessWidget {
             if (s == null) continue;
             rows.add(Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: GlassBox(
+              child: SwipeReveal(
+                radius: 20,
+                actions: s.phone.isEmpty
+                    ? const <SwipeAction>[]
+                    : <SwipeAction>[
+                        SwipeAction(Icons.chat_rounded, 'واتساب', C.ok, () => _remind(context, st, s, d)),
+                        SwipeAction(Icons.call_rounded, 'اتصال', C.info, () => callPhone(s.phone)),
+                      ],
+                child: GlassBox(
                 radius: 20,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -670,6 +682,7 @@ class DueShopsScreen extends StatelessWidget {
                     ]),
                   ],
                 ),
+              ),
               ),
             ));
           }

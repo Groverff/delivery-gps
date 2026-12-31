@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'haptics.dart';
 import 'pulse.dart';
+import 'sfx.dart';
 import 'state.dart';
 import 'theme.dart';
 
@@ -34,8 +35,18 @@ class _PressableState extends State<Pressable> {
       onTapDown: active ? (_) => _set(true) : null,
       onTapUp: active ? (_) => _set(false) : null,
       onTapCancel: active ? () => _set(false) : null,
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
+      onTap: widget.onTap == null
+          ? null
+          : () {
+              Sfx.tap();
+              widget.onTap!();
+            },
+      onLongPress: widget.onLongPress == null
+          ? null
+          : () {
+              Sfx.pop();
+              widget.onLongPress!();
+            },
       child: AnimatedScale(
         scale: _down ? widget.scale : 1.0,
         duration: Duration(milliseconds: _down ? 90 : 450),

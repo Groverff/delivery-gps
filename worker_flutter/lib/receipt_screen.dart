@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'ctx.dart';
+import 'fx.dart';
 import 'haptics.dart';
 import 'io.dart';
 import 'models.dart';
@@ -37,6 +38,11 @@ class _ReceiptScreenState extends State<ReceiptScreen> with SingleTickerProvider
   void initState() {
     super.initState();
     _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 650))..forward();
+    if (widget.fresh) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showSuccessBurst(context, label: 'تمت التوصيلة', sound: false);
+      });
+    }
   }
 
   @override

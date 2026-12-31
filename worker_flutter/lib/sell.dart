@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'ctx.dart';
+import 'fx.dart';
 import 'haptics.dart';
 import 'models.dart';
 import 'offers.dart';
 import 'photo.dart';
 import 'receipt_screen.dart';
+import 'sfx.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'util.dart';
@@ -138,6 +140,7 @@ class _SellScreenState extends State<SellScreen> {
       toast(context, 'المتوفر في السيارة: ${qtyStr(max < 0 ? 0 : max)} (يشمل المجاني والباقات)', bad: true);
     } else {
       Hx.tap();
+      if (d > 0) flyDot(context);
     }
     setState(() => _qty[p.id] = next);
   }
@@ -292,7 +295,9 @@ class _SellScreenState extends State<SellScreen> {
     } else {
       _finishTask(st, widget.shop.id);
     }
-    Hx.heartbeat();
+    Hx.heartbeat(quiet: true);
+    Sfx.cash();
+    Sfx.later(const Duration(milliseconds: 700), Sfx.horn);
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => ReceiptScreen(sale: sale, fresh: true)));
   }
@@ -721,7 +726,7 @@ class _SellScreenState extends State<SellScreen> {
           Row(
             children: <Widget>[
               Pressable(onTap: q > 0 ? () => _change(st, p, -step) : null, child: _round(Icons.remove_rounded, q > 0)),
-              Expanded(child: Text(qtyStr(shown), textAlign: TextAlign.center, style: tx(19, w: FontWeight.w800, c: q > 0 ? C.glow : C.faint))),
+              Expanded(child: RollText(qtyStr(shown), style: tx(19, w: FontWeight.w800, c: q > 0 ? C.glow : C.faint))),
               Pressable(onTap: () => _change(st, p, step), onLongPress: () => _change(st, p, step * 5), child: _round(Icons.add_rounded, true)),
             ],
           ),
@@ -827,7 +832,7 @@ class _SellScreenState extends State<SellScreen> {
             Pressable(onTap: q > 0 ? () => _change(st, p, -step) : null, child: _round(Icons.remove_rounded, q > 0)),
             SizedBox(
               width: 44,
-              child: Text(qtyStr(shown), textAlign: TextAlign.center, style: tx(20, w: FontWeight.w800, c: q > 0 ? C.glow : C.faint)),
+              child: RollText(qtyStr(shown), style: tx(20, w: FontWeight.w800, c: q > 0 ? C.glow : C.faint)),
             ),
             Pressable(onTap: () => _change(st, p, step), onLongPress: () => _change(st, p, step * 5), child: _round(Icons.add_rounded, true)),
           ],

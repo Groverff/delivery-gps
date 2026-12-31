@@ -23,8 +23,11 @@ dependencies:
   cross_file: any
   url_launcher: any
   google_fonts: any
+  audioplayers: ^6.1.0
   permission_handler: any
   print_bluetooth_thermal: ^1.2.0
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/sfx/

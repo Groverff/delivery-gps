@@ -548,6 +548,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   double get cashToday => salesToday.fold<double>(0, (a, s) => a + s.paid) + paymentsToday.fold<double>(0, (a, p) => a + p.amount);
   int get pendingCount => outbox.length + (fixQueue.isEmpty ? 0 : 1);
 
+  /// مبيعات آخر 7 أيام (الأقدم أولًا، واليوم أخيرًا) لرسوم الرئيسية
+  List<double> weekTotals() {
+    final now = DateTime.now();
+    final t0 = DateTime(now.year, now.month, now.day);
+    final out = List<double>.filled(7, 0);
+    for (final s in sales) {
+      final d = DateTime.fromMillisecondsSinceEpoch(s.ts);
+      final diff = t0.difference(DateTime(d.year, d.month, d.day)).inDays;
+      if (diff >= 0 && diff < 7) out[6 - diff] += s.total;
+    }
+    return out;
+  }
+
   /// أوقات تسليمات آخر 60 دقيقة (لرسم النبض)
   List<DateTime> recentEvents() {
     final cut = DateTime.now().subtract(const Duration(minutes: 60));

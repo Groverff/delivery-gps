@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'fx.dart';
 import 'ctx.dart';
 import 'dash.dart';
 import 'haptics.dart';
@@ -232,9 +233,8 @@ class _OfferTile extends StatelessWidget {
               ],
             ),
           ),
-          Switch(
+          FxSwitch(
             value: f.active,
-            activeThumbColor: C.lime,
             onChanged: (v) async {
               Hx.tap();
               try {
@@ -547,7 +547,7 @@ class _OfferEditScreenState extends State<OfferEditScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          SwitchListTile(
+          FxSwitchTile(
             value: _active,
             onChanged: (v) => setState(() => _active = v),
             activeThumbColor: C.lime,

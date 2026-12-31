@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'fx.dart';
 import 'ctx.dart';
 import 'haptics.dart';
 import 'home.dart';
@@ -497,7 +498,7 @@ class _WorkerFormScreenState extends State<WorkerFormScreen> {
           Text('إن لم تحدّد شيئًا يرى العامل كل المنتجات.', style: tx(11.5, c: C.faint)),
           const SizedBox(height: 14),
           Field(ctl: _notes, label: 'ملاحظات', icon: Icons.notes_rounded, lines: 3),
-          SwitchListTile(
+          FxSwitchTile(
             value: _active,
             onChanged: (v) => setState(() => _active = v),
             contentPadding: EdgeInsets.zero,

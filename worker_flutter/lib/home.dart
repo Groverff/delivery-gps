@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'ctx.dart';
+import 'fx.dart';
 import 'haptics.dart';
 import 'map_screen.dart';
 import 'models.dart';
@@ -14,6 +15,7 @@ import 'shops.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'util.dart';
+import 'wbento.dart';
 import 'widgets.dart';
 
 /// الهيكل الرئيسي: شريط النبض أعلى الشاشة، المحتوى، وشريط تنقل عائم بأيقونات.
@@ -49,6 +51,7 @@ class _HomeShellState extends State<HomeShell> {
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOut,
           padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(color: on ? C.violet.withValues(alpha: 0.16) : Colors.transparent, borderRadius: BorderRadius.circular(24)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -209,7 +212,8 @@ class HomeTab extends StatelessWidget {
     if (!st.shiftOn) {
       await st.setShift(true);
       await c.tracker.apply();
-      Hx.heartbeat();
+      Hx.heartbeat(quiet: true);
+      if (context.mounted) showRevGauge(context, label: 'بدأ الدوام — طريق سالم');
       if (c.tracker.problem != null && context.mounted) {
         toast(context, c.tracker.problem == 'service_off' ? 'شغّل خدمة الموقع (GPS) في الهاتف' : 'اسمح للتطبيق بالوصول إلى الموقع', bad: true);
       }
@@ -219,10 +223,17 @@ class HomeTab extends StatelessWidget {
         builder: (ctx) => AlertDialog(
           backgroundColor: C.surface2,
           title: Text('إنهاء الدوام؟', style: tx(18, w: FontWeight.w600)),
-          content: Text('سيتوقف تسجيل مسارك.', style: tx(14, c: C.dim)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text('سيتوقف تسجيل مسارك.', style: tx(14, c: C.dim)),
+              const SizedBox(height: 16),
+              SizedBox(width: 250, child: SlideToConfirm(label: 'اسحب لإنهاء الدوام', color: C.bad, onConfirmed: () => Navigator.pop(ctx, true))),
+            ],
+          ),
           actions: <Widget>[
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('رجوع', style: tx(14, c: C.dim))),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('إنهاء', style: tx(14, c: C.bad, w: FontWeight.w600))),
           ],
         ),
       );
@@ -245,7 +256,12 @@ class HomeTab extends StatelessWidget {
         final f = st.lastFix.value;
         final dist = (next != null && f != null) ? hav(f.lat, f.lng, next.lat, next.lng) : null;
         final on = st.shiftOn;
-        return ListView(
+        return VehicleRefresh(
+          onRefresh: () async {
+            await st.sync();
+          },
+          child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 110),
           children: <Widget>[
             Row(
@@ -295,15 +311,7 @@ class HomeTab extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: <Widget>[
-                Kpi(icon: Icons.receipt_long_rounded, value: '${st.salesToday.length}', caption: 'توصيلة'),
-                const SizedBox(width: 10),
-                Kpi(icon: Icons.sell_rounded, value: money(st.soldToday), caption: 'مبيعات ${st.currency}'),
-                const SizedBox(width: 10),
-                Kpi(icon: Icons.payments_rounded, value: money(st.cashToday), caption: 'نقدًا ${st.currency}', color: C.ok),
-              ],
-            ),
+            WorkerBento(st: st),
             const SizedBox(height: 16),
             Text('المحطة التالية', style: tx(14, c: C.dim, w: FontWeight.w600)),
             const SizedBox(height: 8),
@@ -377,6 +385,7 @@ class HomeTab extends StatelessWidget {
                 }),
             ],
           ],
+          ),
         );
       },
     );

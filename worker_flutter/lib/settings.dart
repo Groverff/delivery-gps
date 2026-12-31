@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'ctx.dart';
+import 'fx.dart';
 import 'gate.dart';
 import 'haptics.dart';
 import 'receipt_screen.dart';
@@ -97,6 +98,7 @@ class SettingsScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: <Widget>[
+              const SoundSettingsCard(),
               // الحساب
               GlassBox(
                 child: Row(

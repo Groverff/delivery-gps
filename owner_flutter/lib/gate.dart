@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'config.dart';
 import 'ctx.dart';
+import 'fx.dart';
 import 'haptics.dart';
 import 'home.dart';
 import 'pulse.dart';
@@ -79,6 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _create = false;
   bool _show = false;
   String? _err;
+  int _shakeN = 0;
   bool _init = false;
 
   @override
@@ -101,7 +103,10 @@ class _LoginScreenState extends State<LoginScreen> {
     final mail = _mail.text.trim();
     final pass = _pass.text;
     if (!mail.contains('@') || pass.length < 6) {
-      setState(() => _err = 'أدخل بريدًا صحيحًا وكلمة سر من 6 أحرف على الأقل');
+      setState(() {
+        _err = 'أدخل بريدًا صحيحًا وكلمة سر من 6 أحرف على الأقل';
+        _shakeN++;
+      });
       return;
     }
     setState(() {
@@ -113,7 +118,12 @@ class _LoginScreenState extends State<LoginScreen> {
       Hx.heartbeat();
     } catch (e) {
       Hx.warn();
-      if (mounted) setState(() => _err = errText(e));
+      if (mounted) {
+        setState(() {
+          _err = errText(e);
+          _shakeN++;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -179,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     if (_err != null) ...<Widget>[
                       const SizedBox(height: 12),
-                      Text(_err!, textAlign: TextAlign.center, style: tx(13.5, c: C.bad, h: 1.5)),
+                      Shaker(trigger: _shakeN, sound: false, child: Text(_err!, textAlign: TextAlign.center, style: tx(13.5, c: C.bad, h: 1.5))),
                     ],
                     const SizedBox(height: 22),
                     BigButton(icon: _create ? Icons.person_add_rounded : Icons.login_rounded, label: _create ? 'إنشاء الحساب' : 'دخول', busy: _busy, onTap: _go),

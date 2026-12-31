@@ -3,15 +3,18 @@ import 'package:flutter/material.dart';
 import 'ctx.dart';
 import 'club_screen.dart';
 import 'dash.dart';
+import 'fx.dart';
 import 'haptics.dart';
 import 'invoices_screen.dart';
 import 'map_screen.dart';
+import 'obento.dart';
 import 'omodels.dart';
 import 'ops_ui.dart';
 import 'orders_screen.dart';
 import 'products_screen.dart';
 import 'pulse.dart';
 import 'settings_screen.dart';
+import 'sfx.dart';
 import 'shops_screen.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -33,6 +36,18 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
+  static bool _welcomed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_welcomed) {
+      _welcomed = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && Sfx.on) showRevGauge(context, label: 'مركز القيادة جاهز', car: true);
+      });
+    }
+  }
 
   void _go(int i) {
     if (_tab == i) return;
@@ -49,6 +64,7 @@ class _HomeShellState extends State<HomeShell> {
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOut,
           padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(color: on ? C.violet.withValues(alpha: 0.13) : Colors.transparent, borderRadius: BorderRadius.circular(24)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -193,9 +209,8 @@ class HomeTab extends StatelessWidget {
         final biz = toS((st.settings['business'] is Map ? (st.settings['business'] as Map)['name'] : '') ?? '');
         final today = st.salesToday;
         final alerts = _alerts(context, st);
-        return RefreshIndicator(
-          color: C.glow,
-          backgroundColor: C.surface2,
+        return VehicleRefresh(
+          car: true,
           onRefresh: () async {
             await st.sync();
           },
@@ -219,16 +234,7 @@ class HomeTab extends StatelessWidget {
                     clipBehavior: Clip.none,
                     children: <Widget>[
                       topIcon(Icons.shopping_basket_rounded, () => pushScreen(context, const OrdersScreen()), tip: 'الطلبات عن بُعد'),
-                      if (st.newOrders > 0)
-                        PositionedDirectional(
-                          top: 2,
-                          end: 2,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                            decoration: BoxDecoration(color: C.lime, borderRadius: BorderRadius.circular(10)),
-                            child: Text('${st.newOrders}', style: tx(10.5, c: C.onBrand, w: FontWeight.w800)),
-                          ),
-                        ),
+                      PositionedDirectional(top: 0, end: 0, child: PopBadge(count: st.newOrders, color: C.lime)),
                     ],
                   ),
                   const SizedBox(width: 2),
@@ -278,41 +284,7 @@ class HomeTab extends StatelessWidget {
                     ),
                   ),
                 ),
-              GlassBox(
-                tint: C.violet,
-                radius: 28,
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(children: <Widget>[
-                      const Icon(Icons.trending_up_rounded, color: C.glow, size: 20),
-                      const SizedBox(width: 6),
-                      Text('مبيعات اليوم', style: tx(13.5, c: C.dim)),
-                      const Spacer(),
-                      Text('أمس ${moneyOf(st, st.totalYesterday)}', style: tx(11.5, c: C.faint)),
-                    ]),
-                    const SizedBox(height: 6),
-                    FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(moneyOf(st, st.totalToday), style: tx(36, w: FontWeight.w800))),
-                    const SizedBox(height: 10),
-                    Row(children: <Widget>[
-                      Tag('${today.length} عملية', color: C.violetL, icon: Icons.receipt_long_rounded),
-                      const SizedBox(width: 8),
-                      Tag('محصّل ${money(st.collectedToday)}', color: C.ok, icon: Icons.payments_rounded),
-                    ]),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Kpi(icon: Icons.account_balance_wallet_rounded, value: st.balancesMissing ? '—' : money(st.totalDebts), caption: st.balancesMissing ? 'الديون' : 'الديون (${st.debtors})', color: C.warn),
-                  const SizedBox(width: 10),
-                  Kpi(icon: Icons.directions_car_rounded, value: '${st.activeWorkers}/${st.workers.length}', caption: 'عمال على الخط', color: C.ok),
-                  const SizedBox(width: 10),
-                  Kpi(icon: Icons.storefront_rounded, value: '${st.shops.length}', caption: 'عملاء', color: C.violetL),
-                ],
-              ),
+              OwnerBento(st: st, onTab: onTab),
               if (st.balancesMissing)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
@@ -323,7 +295,7 @@ class HomeTab extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 10),
                   child: GlassBox(tint: C.warn, radius: 16, padding: const EdgeInsets.all(12), child: Row(children: <Widget>[const Icon(Icons.info_outline_rounded, color: C.warn, size: 20), const SizedBox(width: 8), Expanded(child: Text('شغّل ملفي migrate-005-van.sql ثم migrate-006-vanset.sql مرة واحدة في Supabase.', style: tx(12.5, h: 1.45)))])),
                 ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 14),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: <Widget>[

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'fx.dart';
+
 // ─────────────────────────────────────────────────────────────────────────
 // هوية «مركز القيادة»: لوحة عمليات سوداء بلمسة ليموني.
 // هذا الملف يحلّ محلّ worker_flutter/lib/theme.dart في بناء تطبيق المالك فقط
@@ -69,6 +71,10 @@ ThemeData buildTheme() {
     ),
     dividerColor: C.line,
     splashFactory: NoSplash.splashFactory,
+    pageTransitionsTheme: const PageTransitionsTheme(builders: <TargetPlatform, PageTransitionsBuilder>{
+      TargetPlatform.android: FxTransitions(),
+      TargetPlatform.iOS: FxTransitions(),
+    }),
     highlightColor: Colors.transparent,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,

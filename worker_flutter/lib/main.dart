@@ -5,13 +5,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'ctx.dart';
+import 'fx.dart';
 import 'gate.dart';
+import 'sfx.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'tracker.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  Fx.init();
+  await Sfx.load();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,
@@ -42,6 +46,7 @@ class _App extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      navigatorObservers: <NavigatorObserver>[FxNavObserver()],
       home: const Gate(),
     );
   }

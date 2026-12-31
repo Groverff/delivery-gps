@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'fx.dart';
 import 'ctx.dart';
 import 'haptics.dart';
 import 'home.dart';
@@ -396,7 +397,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               ],
             ),
           ),
-          SwitchListTile(
+          FxSwitchTile(
             value: _web,
             onChanged: (v) => setState(() => _web = v),
             contentPadding: EdgeInsets.zero,

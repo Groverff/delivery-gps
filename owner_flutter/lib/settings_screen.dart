@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'fx.dart';
 import 'club_screen.dart';
 import 'ctx.dart';
 import 'haptics.dart';
@@ -121,6 +122,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
         children: <Widget>[
+          const SoundSettingsCard(),
           Pressable(
             onTap: () {
               Hx.tap();
@@ -165,13 +167,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Field(ctl: _cur, label: 'العملة', icon: Icons.payments_rounded),
           Field(ctl: _orderMin, label: 'أدنى مبلغ للطلب عن بُعد (اختياري)', icon: Icons.shopping_basket_rounded, number: true, ltr: true, hint: '0 = بلا حدّ أدنى'),
           Field(ctl: _shopUrl, label: 'رابط صفحة الطلب (QR)', icon: Icons.qr_code_2_rounded, ltr: true, hint: 'اتركه فارغًا لاستعمال الرابط الافتراضي'),
-          SwitchListTile(
+          FxSwitchTile(
             value: _priceEdit,
             onChanged: (v) => setState(() => _priceEdit = v),
             contentPadding: EdgeInsets.zero,
             title: Text('يسمح للعامل بتعديل السعر عند البيع', style: tx(14.5)),
           ),
-          SwitchListTile(
+          FxSwitchTile(
             value: _workerDelete,
             onChanged: (v) => setState(() => _workerDelete = v),
             contentPadding: EdgeInsets.zero,

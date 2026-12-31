@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'config.dart';
 import 'ctx.dart';
+import 'fx.dart';
 import 'haptics.dart';
 import 'home.dart';
 import 'pulse.dart';
@@ -80,11 +81,15 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _ctl = TextEditingController();
   bool _busy = false;
   String? _err;
+  int _shakeN = 0;
 
   Future<void> _go() async {
     final code = _ctl.text.trim();
     if (code.length < 8) {
-      setState(() => _err = 'أدخل الرمز كاملًا (10 خانات)');
+      setState(() {
+        _err = 'أدخل الرمز كاملًا (10 خانات)';
+        _shakeN++;
+      });
       return;
     }
     setState(() {
@@ -96,7 +101,12 @@ class _LoginScreenState extends State<LoginScreen> {
       Hx.heartbeat();
     } catch (e) {
       Hx.warn();
-      if (mounted) setState(() => _err = errText(e));
+      if (mounted) {
+        setState(() {
+          _err = errText(e);
+          _shakeN++;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -151,7 +161,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     if (_err != null) ...<Widget>[
                       const SizedBox(height: 12),
-                      Text(_err!, textAlign: TextAlign.center, style: tx(13.5, c: C.bad)),
+                      Shaker(trigger: _shakeN, sound: false, child: Text(_err!, textAlign: TextAlign.center, style: tx(13.5, c: C.bad))),
                     ],
                     const SizedBox(height: 22),
                     BigButton(icon: Icons.link_rounded, label: 'ربط الجهاز', busy: _busy, onTap: _go),

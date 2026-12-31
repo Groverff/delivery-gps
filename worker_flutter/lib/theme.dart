@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'fx.dart';
+
 /// هوية «نبض التوزيع»: ليل بنفسجي، وخط نبض حي يمرّ في كل شاشة.
 class C {
   static const Color bg = Color(0xFF07030F);
@@ -52,6 +54,10 @@ ThemeData buildTheme() {
     ),
     dividerColor: C.line,
     splashFactory: NoSplash.splashFactory,
+    pageTransitionsTheme: const PageTransitionsTheme(builders: <TargetPlatform, PageTransitionsBuilder>{
+      TargetPlatform.android: FxTransitions(),
+      TargetPlatform.iOS: FxTransitions(),
+    }),
     highlightColor: Colors.transparent,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,

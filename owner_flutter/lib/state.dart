@@ -50,6 +50,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   List<ShopIssue> issues = <ShopIssue>[];
   bool clubMissing = false;
   DateTime? _clubAt;
+  DateTime? _weekAt;
+  /// مبيعات آخر 7 أيام (الأقدم أولًا، واليوم أخيرًا) لرسوم الرئيسية
+  List<double> week = List<double>.filled(7, 0);
 
   final Map<String, Map<String, Map<String, dynamic>>> _rows = <String, Map<String, Map<String, dynamic>>>{
     'workers': <String, Map<String, dynamic>>{},
@@ -267,6 +270,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       await _pullSettings();
       await _pullOrdersOffers();
       await _pullClub();
+      await _pullWeek();
       online = true;
       lastError = null;
       lastSync = DateTime.now();
@@ -480,6 +484,24 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       final key = Uri.encodeQueryComponent('data->shopAck->>kind');
       final rows = await api.select('sales', 'select=id,ts,shop_id,total,data&deleted=eq.false&$key=eq.issue&order=ts.desc&limit=60');
       issues = rows.map(ShopIssue.fromRow).whereType<ShopIssue>().toList();
+    } on ApiError catch (e) {
+      if (e.message == 'session_lost' || e.status == 401) rethrow;
+    }
+  }
+
+  Future<void> _pullWeek({bool force = false}) async {
+    final now = DateTime.now();
+    if (!force && _weekAt != null && now.difference(_weekAt!) < const Duration(minutes: 5)) return;
+    _weekAt = now;
+    try {
+      final from = dayStartMs(addDays(todayKey(), -6));
+      final rows = await api.select('sales', 'select=ts,total&deleted=eq.false&ts=gte.$from&order=ts.desc&limit=5000');
+      final out = List<double>.filled(7, 0);
+      for (final r in rows) {
+        final i = ((toD(r['ts']) - from) / 86400000).floor();
+        if (i >= 0 && i < 7) out[i] += toD(r['total']);
+      }
+      week = out;
     } on ApiError catch (e) {
       if (e.message == 'session_lost' || e.status == 401) rethrow;
     }

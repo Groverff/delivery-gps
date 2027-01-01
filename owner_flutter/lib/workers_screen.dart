@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'fx.dart';
 import 'ctx.dart';
+import 'dash.dart';
 import 'haptics.dart';
 import 'home.dart';
 import 'launch.dart';
@@ -86,8 +87,16 @@ class WorkerCard extends StatelessWidget {
 }
 
 // ───────────────────────── قائمة العمال ─────────────────────────
-class WorkersTab extends StatelessWidget {
+class WorkersTab extends StatefulWidget {
   const WorkersTab({super.key});
+
+  @override
+  State<WorkersTab> createState() => _WorkersTabState();
+}
+
+class _WorkersTabState extends State<WorkersTab> {
+  String _query = '';
+  String _filter = 'all';
 
   @override
   Widget build(BuildContext context) {
@@ -95,6 +104,17 @@ class WorkersTab extends StatelessWidget {
     return ListenableBuilder(
       listenable: st,
       builder: (context, _) {
+        final active = st.workers.where((w) => w.active).length;
+        final unlinked = st.workers.where((w) => w.active && !w.linked).length;
+        final inactive = st.workers.where((w) => !w.active).length;
+        final q = _query.trim().toLowerCase();
+        final list = st.workers.where((w) {
+          final matchesQuery = q.isEmpty || w.name.toLowerCase().contains(q) || w.phone.toLowerCase().contains(q) || w.vehicle.toLowerCase().contains(q);
+          final matchesFilter = _filter == 'active'
+              ? w.active
+              : (_filter == 'unlinked' ? w.active && !w.linked : (_filter == 'inactive' ? !w.active : true));
+          return matchesQuery && matchesFilter;
+        }).toList();
         return Column(
           children: <Widget>[
             Padding(
@@ -106,6 +126,34 @@ class WorkersTab extends StatelessWidget {
                 ],
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              child: TextField(
+                onChanged: (v) => setState(() => _query = v),
+                style: tx(14),
+                decoration: InputDecoration(
+                  hintText: 'ابحث باسم العامل أو الهاتف أو المركبة',
+                  hintStyle: tx(12.5, c: C.faint),
+                  prefixIcon: const Icon(Icons.search_rounded, color: C.violetL),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => setState(() => _query = '')),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+              child: FilterChips2(
+                selected: _filter,
+                onChanged: (v) => setState(() => _filter = v),
+                items: <FChip>[
+                  FChip('all', 'الكل', count: st.workers.length),
+                  FChip('active', 'نشط', count: active),
+                  FChip('unlinked', 'غير مرتبط', count: unlinked),
+                  FChip('inactive', 'موقوف', count: inactive),
+                ],
+              ),
+            ),
             Expanded(
               child: st.workers.isEmpty
                   ? EmptyState(icon: Icons.groups_rounded, title: 'لا يوجد عمال بعد', hint: 'أضف عاملًا بصورته واسمه، ثم أعطه رمز الدخول ليربط جهازه.', action: SizedBox(width: 220, child: BigButton(icon: Icons.person_add_rounded, label: 'إضافة عامل', height: 50, onTap: () => pushScreen(context, const WorkerFormScreen()))))
@@ -113,10 +161,12 @@ class WorkersTab extends StatelessWidget {
                       color: C.glow,
                       backgroundColor: C.surface2,
                       onRefresh: () => st.sync(),
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
-                        children: <Widget>[for (final w in st.workers) WorkerCard(w: w, st: st)],
-                      ),
+                      child: list.isEmpty
+                          ? const EmptyState(icon: Icons.search_off_rounded, title: 'لا توجد نتائج', hint: 'جرّب تغيير عبارة البحث أو حالة التصفية.')
+                          : ListView(
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                              children: <Widget>[for (final w in list) WorkerCard(w: w, st: st)],
+                            ),
                     ),
             ),
           ],

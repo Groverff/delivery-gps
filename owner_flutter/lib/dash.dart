@@ -18,7 +18,7 @@ class Seg {
   final Color color;
 }
 
-/// بطاقة سطح بحدّ رفيع وزوايا مستديرة؛ glow = توهّج ليموني خفيف،
+/// بطاقة سطح فحمية بحدّ رفيع وزوايا مستديرة؛ glow = توهّج بنفسجي خفيف،
 /// وedge = حدّ متدرّج حول البطاقة (تعبئة الحدّ بلوّن مضيء والداخل سطح داكن).
 class DCard extends StatelessWidget {
   const DCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.glow = false, this.radius = 24, this.color, this.edge});
@@ -43,7 +43,14 @@ class DCard extends StatelessWidget {
         ),
         child: Container(
           padding: padding,
-          decoration: BoxDecoration(color: color ?? C.surface, borderRadius: BorderRadius.circular(radius)),
+          decoration: BoxDecoration(
+            color: color ?? C.surface,
+            gradient: color == null ? const LinearGradient(
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: <Color>[Color(0xFF191E2B), Color(0xFF10131C)],
+            ) : null,
+            borderRadius: BorderRadius.circular(radius),
+          ),
           child: child,
         ),
       );
@@ -52,12 +59,13 @@ class DCard extends StatelessWidget {
         padding: padding,
         decoration: BoxDecoration(
           color: color ?? C.surface,
+          gradient: color == null ? const LinearGradient(
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: <Color>[Color(0xFF191E2B), Color(0xFF10131C)],
+          ) : null,
           borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: glow ? C.lime.withValues(alpha: 0.35) : C.line),
-          boxShadow: <BoxShadow>[
-            BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 18, offset: const Offset(0, 7)),
-            if (glow) BoxShadow(color: C.lime.withValues(alpha: 0.10), blurRadius: 30, spreadRadius: -8),
-          ],
+          border: Border.all(color: glow ? C.violet.withValues(alpha: 0.38) : C.line),
+          boxShadow: glow ? <BoxShadow>[BoxShadow(color: C.violet.withValues(alpha: 0.14), blurRadius: 30, spreadRadius: -8)] : <BoxShadow>[BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 18, offset: const Offset(0, 7))],
         ),
         child: child,
       );
@@ -140,7 +148,7 @@ class MiniStat {
   final String value;
 }
 
-/// البطاقة الليمونية الكبيرة: رقم رئيسي + تغيّر + رسم نبض + حتى 3 أرقام صغيرة.
+/// بطاقة المؤشر الرئيسية: رقم رئيسي + تغيّر + رسم نبض + حتى 3 أرقام صغيرة.
 class KpiHero extends StatelessWidget {
   const KpiHero({super.key, required this.label, required this.value, this.unit, this.deltaPct, this.spark = const <double>[], this.stats = const <MiniStat>[]});
   final String label;

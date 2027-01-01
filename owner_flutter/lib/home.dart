@@ -7,7 +7,6 @@ import 'dash.dart';
 import 'fx.dart';
 import 'haptics.dart';
 import 'hq_menu.dart';
-import 'invoices_screen.dart';
 import 'map_screen.dart';
 import 'obento.dart';
 import 'omodels.dart';
@@ -22,8 +21,8 @@ import 'theme.dart';
 import 'ui.dart';
 import 'util.dart';
 import 'van_screen.dart';
-import 'widgets.dart';
 import 'workers_screen.dart';
+import 'widgets.dart';
 
 void pushScreen(BuildContext context, Widget w) {
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
@@ -203,6 +202,11 @@ class HomeTab extends StatelessWidget {
     for (final op in st.workerDeleted.take(3)) {
       out.add(_Alert(Icons.delete_sweep_rounded, C.bad, wdelTitle(st, op), wdelSub(st, op), () => showWorkerDeletedSheet(context, st, op)));
     }
+    if (st.issues.isNotEmpty) {
+      final i = st.issues.first;
+      final sh = st.shopById(i.shopId);
+      out.add(_Alert(Icons.report_problem_rounded, C.warn, '${st.issues.length} ${st.issues.length == 1 ? 'ملاحظة' : 'ملاحظات'} من المحلات على وصولات', '${sh == null ? '' : '${st.placeName(sh)}: '}${i.note}', () => pushScreen(context, const IssuesScreen())));
+    }
     for (final w in st.workers) {
       if (!w.active) continue;
       final s = st.statusOf(w);
@@ -225,6 +229,10 @@ class HomeTab extends StatelessWidget {
         }
       }
     }
+    final low = st.products.where((p) => p.lowStock).toList();
+    if (low.isNotEmpty) {
+      out.add(_Alert(Icons.production_quantity_limits_rounded, C.warn, '${low.length} منتجات قاربت على النفاد', low.take(3).map((e) => e.name).join('، '), () => onTab(3)));
+    }
     return out;
   }
 
@@ -235,6 +243,7 @@ class HomeTab extends StatelessWidget {
       listenable: st,
       builder: (context, _) {
         final biz = toS((st.settings['business'] is Map ? (st.settings['business'] as Map)['name'] : '') ?? '');
+        final today = st.salesToday;
         final alerts = _alerts(context, st);
         return VehicleRefresh(
           car: true,
@@ -252,7 +261,7 @@ class HomeTab extends StatelessWidget {
                     onTap: () {
                       Hx.light();
                       Sfx.pop();
-                      showCommandMenu(context, onGoTab: onTab);
+                      showCommandMenu(context);
                     },
                     child: const GlowTile(icon: Icons.grid_view_rounded, color: C.lime, size: 46),
                   ),
@@ -267,16 +276,6 @@ class HomeTab extends StatelessWidget {
                     ),
                   ),
                   _SyncChip(st: st),
-                  const SizedBox(width: 6),
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: <Widget>[
-                      topIcon(Icons.shopping_basket_rounded, () => pushScreen(context, const OrdersScreen()), tip: 'الطلبات عن بُعد'),
-                      PositionedDirectional(top: -2, end: -2, child: PopBadge(count: st.newOrders, color: C.pink)),
-                    ],
-                  ),
-                  const SizedBox(width: 2),
-                  topIcon(Icons.receipt_long_rounded, () => pushScreen(context, const InvoicesScreen()), tip: 'الفواتير'),
                 ],
               ),
               const SizedBox(height: 10),
@@ -285,13 +284,42 @@ class HomeTab extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: GlassBox(tint: C.bad, radius: 16, padding: const EdgeInsets.all(12), child: Row(children: <Widget>[const Icon(Icons.error_outline_rounded, color: C.bad, size: 20), const SizedBox(width: 8), Expanded(child: Text(st.lastError!, style: tx(12.5, c: C.text, h: 1.4)))])),
                 ),
-              OwnerBento(
-                st: st,
-                onTab: onTab,
-                onOrders: () => pushScreen(context, const OrdersScreen()),
-                onIssues: () => pushScreen(context, const IssuesScreen()),
-                onDueShops: () => pushScreen(context, const DueShopsScreen()),
-              ),
+              if (st.newOrders > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: DCard(
+                    glow: true,
+                    radius: 22,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    onTap: () => pushScreen(context, const OrdersScreen()),
+                    child: Row(
+                      children: <Widget>[
+                        const GlowTile(icon: Icons.shopping_basket_rounded, color: C.pink, size: 44),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[Text('${st.newOrders} ${st.newOrders == 1 ? 'طلب جديد' : 'طلبات جديدة'} من المحلات', style: tx(15, w: FontWeight.w700)), Text('بانتظار قبولك وإسنادها لعامل', style: tx(12, c: C.dim))])),
+                        const LivePill('جديد'),
+                      ],
+                    ),
+                  ),
+                ),
+              if (st.dueShops.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: DCard(
+                    radius: 22,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    onTap: () => pushScreen(context, const DueShopsScreen()),
+                    child: Row(
+                      children: <Widget>[
+                        const GlowTile(icon: Icons.notifications_active_rounded, color: C.warn, size: 44),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[Text('${st.dueShops.length} ${st.dueShops.length == 1 ? 'محل' : 'محلات'} حان وقت تذكيرها', style: tx(15, w: FontWeight.w700)), Text('تأخّرت عن وتيرة شرائها المعتادة', style: tx(12, c: C.dim))])),
+                        const Icon(Icons.chevron_left_rounded, color: C.faint),
+                      ],
+                    ),
+                  ),
+                ),
+              OwnerBento(st: st, onTab: onTab),
               if (st.balancesMissing)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
@@ -306,28 +334,23 @@ class HomeTab extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: <Widget>[
-                  IconAction(icon: Icons.person_add_alt_1_rounded, label: 'عامل جديد', onTap: () => pushScreen(context, const WorkerFormScreen())),
-                  IconAction(icon: Icons.add_business_rounded, label: 'عميل جديد', onTap: () => pushScreen(context, const ShopFormScreen())),
-                  IconAction(icon: Icons.add_photo_alternate_rounded, label: 'منتج جديد', onTap: () => pushScreen(context, const ProductFormScreen())),
-                  IconAction(icon: Icons.map_rounded, label: 'الخريطة', primary: true, onTap: () => pushScreen(context, const MapScreen())),
+                  IconAction(icon: Icons.person_add_alt_1_rounded, label: 'إضافة عامل', onTap: () => pushScreen(context, const WorkerFormScreen())),
+                  IconAction(icon: Icons.add_business_rounded, label: 'إضافة محل', onTap: () => pushScreen(context, const ShopFormScreen())),
+                  IconAction(icon: Icons.add_photo_alternate_rounded, label: 'إضافة منتج', onTap: () => pushScreen(context, const ProductFormScreen())),
+                  IconAction(icon: Icons.shopping_basket_rounded, label: 'الطلبات', primary: true, onTap: () => pushScreen(context, const OrdersScreen())),
                 ],
               ),
               if (alerts.isNotEmpty) ...<Widget>[
                 const SectionTitle('تنبيهات'),
                 for (final a in alerts.take(6)) _alertTile(a),
               ],
-              SectionTitle('العمال الآن', trailing: GestureDetector(onTap: () => onTab(1), child: Text('الكل', style: tx(12.5, c: C.violetL)))),
-              if (st.workers.isEmpty)
-                GlassBox(child: EmptyState(icon: Icons.groups_rounded, title: 'لا يوجد عمال بعد', hint: 'أضف أول عامل ثم أعطه رمز الدخول', action: SizedBox(width: 200, child: BigButton(icon: Icons.person_add_rounded, label: 'إضافة عامل', height: 48, onTap: () => pushScreen(context, const WorkerFormScreen())))))
-              else
-                for (final w in st.workers.take(3)) WorkerCard(w: w, st: st),
-              if (st.workers.length > 3) Padding(padding: const EdgeInsets.only(bottom: 8), child: Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(onPressed: () => onTab(1), child: Text('عرض جميع العمال (${st.workers.length})', style: tx(11, c: C.violetL, w: FontWeight.w700))))),
-              const SectionTitle('سجل النشاط الأخير'),
+              SectionTitle('سجل النشاط', trailing: Text('${st.ops.length} عملية', style: tx(11.5, c: C.dim))),
+              const SizedBox(height: 2),
               if (st.ops.isEmpty)
                 Padding(padding: const EdgeInsets.all(16), child: Text('لا توجد عمليات في آخر يومين.', textAlign: TextAlign.center, style: tx(13, c: C.dim)))
               else ...<Widget>[
-                Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 8), child: Text('اضغط على أي عملية لعرض تفاصيلها أو حذفها إن كانت خاطئة.', style: tx(11.5, c: C.faint))),
-                for (final o in st.ops.take(6)) OpTile(op: o, st: st),
+                Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 8), child: Text('افتح العملية لمراجعة تفاصيلها وسجلها.', style: tx(11.5, c: C.faint))),
+                for (final o in st.ops.take(10)) OpTile(op: o, st: st),
               ],
             ],
           ),

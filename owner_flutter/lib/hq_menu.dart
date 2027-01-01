@@ -9,7 +9,6 @@ import 'fx.dart';
 import 'haptics.dart';
 import 'home.dart' show pushScreen;
 import 'invoices_screen.dart';
-import 'map_screen.dart';
 import 'offers_screen.dart';
 import 'orders_screen.dart';
 import 'qr_screen.dart';
@@ -36,15 +35,15 @@ class _Entry {
   final bool primary;
 }
 
-/// يفتح قائمة القيادة فوق الشاشة الحالية. onGoTab ينقل بين تبويبات الرئيسية.
-Future<void> showCommandMenu(BuildContext context, {required void Function(int) onGoTab}) {
+/// يفتح مركز الأدوات الثانوية فوق الشاشة الحالية.
+Future<void> showCommandMenu(BuildContext context) {
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'قائمة القيادة',
     barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 380),
-    pageBuilder: (ctx, anim, _) => _CommandMenu(anim: anim, onGoTab: onGoTab, host: context),
+    pageBuilder: (ctx, anim, _) => _CommandMenu(host: context),
     transitionBuilder: (ctx, anim, _, child) {
       final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
       return FadeTransition(
@@ -56,36 +55,24 @@ Future<void> showCommandMenu(BuildContext context, {required void Function(int) 
 }
 
 class _CommandMenu extends StatelessWidget {
-  const _CommandMenu({required this.anim, required this.onGoTab, required this.host});
-  final Animation<double> anim;
-  final void Function(int) onGoTab;
+  const _CommandMenu({required this.host});
   final BuildContext host;
 
   List<_Entry> _entries(AppState st) {
-    void tab(int i) {
-      Navigator.of(host).pop();
-      onGoTab(i);
-    }
-
     void push(Widget w) {
       Navigator.of(host).pop();
       pushScreen(host, w);
     }
 
     return <_Entry>[
-      _Entry(Icons.favorite_rounded, 'نبضي', 'لوحة المؤشرات الحيّة', C.lime, 0, () => tab(0)),
-      _Entry(Icons.groups_rounded, 'العمال', 'الفريق والسيارات', C.info, st.activeWorkers, () => tab(1)),
-      _Entry(Icons.storefront_rounded, 'العملاء', 'محلات وديون', C.orange, 0, () => tab(2)),
-      _Entry(Icons.inventory_2_rounded, 'المنتجات', 'الأسعار والصور', C.purple, 0, () => tab(3)),
-      _Entry(Icons.map_rounded, 'الخريطة الحية', 'تتبّع لحظي', C.lime, 0, () => push(const MapScreen()), primary: true),
-      _Entry(Icons.shopping_basket_rounded, 'الطلبات عن بُعد', 'قبول وإسناد', C.pink, st.newOrders, () => push(const OrdersScreen())),
-      _Entry(Icons.receipt_long_rounded, 'الفواتير', 'فواتير رسمية وضريبة', C.ok, 0, () => push(const InvoicesScreen())),
-      _Entry(Icons.local_offer_rounded, 'العروض', 'باقات وخصومات', C.orange, 0, () => push(const OffersScreen())),
-      _Entry(Icons.workspace_premium_rounded, 'نادي الشركاء', 'مستويات ومكافآت', C.purple, 0, () => push(const ClubScreen())),
-      _Entry(Icons.qr_code_2_rounded, 'رمز QR', 'طلب عن بُعد', C.info, 0, () => push(const QrCenterScreen())),
-      _Entry(Icons.notifications_active_rounded, 'تذكير المحلات', 'حان وقت الطلب', C.warn, st.dueShops.length, () => push(const DueShopsScreen())),
-      _Entry(Icons.report_problem_rounded, 'ملاحظات الوصولات', 'من المحلات عليك', C.bad, st.issues.length, () => push(const IssuesScreen())),
-      _Entry(Icons.settings_rounded, 'الإعدادات', 'الشركة والضريبة والصوت', C.dim, 0, () => push(const SettingsScreen())),
+      _Entry(Icons.shopping_basket_rounded, 'الطلبات عن بُعد', 'مراجعة وإسناد الطلبات', C.pink, st.newOrders, () => push(const OrdersScreen()), primary: true),
+      _Entry(Icons.receipt_long_rounded, 'الفواتير', 'الفواتير والتحصيلات', C.ok, 0, () => push(const InvoicesScreen())),
+      _Entry(Icons.local_offer_rounded, 'العروض التجارية', 'الباقات والأسعار الترويجية', C.orange, 0, () => push(const OffersScreen())),
+      _Entry(Icons.workspace_premium_rounded, 'نادي الشركاء', 'الولاء والمكافآت', C.purple, 0, () => push(const ClubScreen())),
+      _Entry(Icons.qr_code_2_rounded, 'بوابة QR', 'رابط طلبات المحلات', C.info, 0, () => push(const QrCenterScreen())),
+      _Entry(Icons.notifications_active_rounded, 'تذكير المحلات', 'مواعيد إعادة الطلب', C.warn, st.dueShops.length, () => push(const DueShopsScreen())),
+      _Entry(Icons.report_problem_rounded, 'ملاحظات الوصولات', 'الملاحظات الواردة', C.bad, st.issues.length, () => push(const IssuesScreen())),
+      _Entry(Icons.settings_rounded, 'إعدادات النظام', 'الشركة والوثائق والتفضيلات', C.dim, 0, () => push(const SettingsScreen())),
     ];
   }
 
@@ -123,7 +110,7 @@ class _CommandMenu extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           GradientText(biz.isEmpty ? 'مركز القيادة' : biz, style: tx(19, w: FontWeight.w800)),
-                          Text('قائمة القيادة — كل شيء بلمسة', style: tx(11.5, c: C.dim)),
+                          Text('مركز الأدوات والإدارة', style: tx(11.5, c: C.dim)),
                         ],
                       ),
                     ),
@@ -145,11 +132,11 @@ class _CommandMenu extends StatelessWidget {
                 // ── حالة سريعة: ثلاث مؤشرات حيّة ──
                 Row(
                   children: <Widget>[
-                    _QuickStat(icon: Icons.shopping_basket_rounded, color: C.pink, label: 'طلبات جديدة', value: '${st.newOrders}', badge: st.newOrders > 0),
+                    _QuickStat(icon: Icons.cloud_done_rounded, color: st.online ? C.ok : C.warn, label: 'الاتصال', value: st.online ? 'متصل' : 'دون اتصال', badge: st.online),
                     const SizedBox(width: 8),
-                    _QuickStat(icon: Icons.report_problem_rounded, color: C.warn, label: 'ملاحظات', value: '${st.issues.length}', badge: st.issues.isNotEmpty),
+                    _QuickStat(icon: Icons.inventory_2_rounded, color: C.warn, label: 'مخزون منخفض', value: '${st.products.where((p) => p.lowStock).length}', badge: st.products.any((p) => p.lowStock)),
                     const SizedBox(width: 8),
-                    _QuickStat(icon: Icons.groups_rounded, color: C.ok, label: 'على الخط', value: '${st.activeWorkers}/${st.workers.length}', badge: st.activeWorkers > 0),
+                    _QuickStat(icon: Icons.groups_rounded, color: C.info, label: 'العمال النشطون', value: '${st.activeWorkers}/${st.workers.length}', badge: st.activeWorkers > 0),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -158,12 +145,12 @@ class _CommandMenu extends StatelessWidget {
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
                     child: GridView.count(
-                      crossAxisCount: 3,
+                      crossAxisCount: 2,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       mainAxisSpacing: 10,
                       crossAxisSpacing: 10,
-                      childAspectRatio: 0.92,
+                      childAspectRatio: 1.75,
                       children: <Widget>[
                         for (var i = 0; i < entries.length; i++) Stagger(index: i, step: 45, child: _MenuTile(entry: entries[i])),
                       ],
@@ -222,32 +209,33 @@ class _MenuTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Pressable(
-      scale: 0.93,
+      scale: 0.97,
       onTap: () {
         Hx.light();
         entry.go();
       },
       child: GlassPanel(
-        padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
         radius: C.rM,
-        child: Stack(
+        child: Row(
           children: <Widget>[
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                GlowTile(icon: entry.icon, color: entry.color, size: 42, filled: entry.primary),
-                const SizedBox(height: 8),
-                Text(entry.label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: tx(11.5, w: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(entry.sub, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: tx(9, c: C.faint)),
-              ],
-            ),
-            if (entry.badge > 0)
-              PositionedDirectional(
-                top: 0,
-                end: 0,
-                child: PopBadge(count: entry.badge, color: entry.color == C.dim ? C.surface3 : entry.color, textColor: entry.color == C.dim ? C.text : C.onBrand),
+            GlowTile(icon: entry.icon, color: entry.color, size: 42, filled: entry.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(entry.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(12, w: FontWeight.w700)),
+                  const SizedBox(height: 3),
+                  Text(entry.sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: tx(9.5, c: C.faint, h: 1.25)),
+                ],
               ),
+            ),
+            if (entry.badge > 0) ...<Widget>[
+              const SizedBox(width: 4),
+              PopBadge(count: entry.badge, color: entry.color, textColor: C.onBrand),
+            ],
           ],
         ),
       ),

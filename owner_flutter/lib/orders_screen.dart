@@ -5,9 +5,7 @@ import 'dash.dart';
 import 'haptics.dart';
 import 'home.dart';
 import 'launch.dart';
-import 'offers_screen.dart';
 import 'omodels.dart';
-import 'qr_screen.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'ui.dart';
@@ -62,6 +60,7 @@ class OrdersScreen extends StatefulWidget {
 class _OrdersScreenState extends State<OrdersScreen> {
   final PageController _pc = PageController(viewportFraction: 0.9);
   String _sel = 'new';
+  String _query = '';
 
   @override
   void dispose() {
@@ -82,13 +81,22 @@ class _OrdersScreenState extends State<OrdersScreen> {
     return ListenableBuilder(
       listenable: st,
       builder: (context, _) {
-        final by = <String, List<OOrder>>{for (final c in _cols) c.key: st.orders.where((o) => o.status == c.key).toList()};
+        final q = _query.trim().toLowerCase();
+        final by = <String, List<OOrder>>{
+          for (final c in _cols)
+            c.key: st.orders.where((o) {
+              if (o.status != c.key) return false;
+              if (q.isEmpty) return true;
+              return o.no.toLowerCase().contains(q) ||
+                  o.shopName.toLowerCase().contains(q) ||
+                  o.shopPhone.toLowerCase().contains(q) ||
+                  o.lines.any((l) => l.name.toLowerCase().contains(q));
+            }).toList(),
+        };
         return ScreenFrame(
           st: st,
           title: 'الطلبات عن بُعد',
           actions: <Widget>[
-            topIcon(Icons.qr_code_2_rounded, () => pushScreen(context, const QrCenterScreen()), tip: 'رموز QR'),
-            topIcon(Icons.local_offer_rounded, () => pushScreen(context, const OffersScreen()), tip: 'العروض'),
             topIcon(Icons.refresh_rounded, () => st.sync(), tip: 'تحديث'),
           ],
           child: Column(
@@ -103,6 +111,19 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     child: Text('الطلبات عن بُعد غير مفعّلة بعد. شغّل ملف migrate-009-orders.sql مرة واحدة في Supabase ثم حدّث.', style: tx(12.5, h: 1.5)),
                   ),
                 ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                child: TextField(
+                  onChanged: (v) => setState(() => _query = v),
+                  style: tx(14),
+                  decoration: InputDecoration(
+                    hintText: 'ابحث برقم الطلب أو المحل أو المنتج',
+                    hintStyle: tx(12.5, c: C.faint),
+                    prefixIcon: const Icon(Icons.search_rounded, color: C.violetL),
+                    suffixIcon: _query.isEmpty ? null : IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => setState(() => _query = '')),
+                  ),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
                 child: FilterChips2(

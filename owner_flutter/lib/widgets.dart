@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'aurora.dart';
 import 'haptics.dart';
-import 'pulse.dart';
 import 'sfx.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -80,13 +79,22 @@ class GlassBox extends StatelessWidget {
     final box = Container(
       padding: padding,
       decoration: BoxDecoration(
+        color: C.surface.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: t == Colors.white ? C.line : t.withValues(alpha: 0.3)),
+        border: Border.all(color: t == Colors.white ? C.glassEdge : t.withValues(alpha: 0.28)),
         gradient: LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
-          colors: <Color>[t.withValues(alpha: t == Colors.white ? 0.08 : 0.12), t.withValues(alpha: 0.02)],
+          colors: <Color>[
+            t.withValues(alpha: t == Colors.white ? 0.075 : 0.13),
+            C.surface2.withValues(alpha: 0.72),
+            C.surface.withValues(alpha: 0.9),
+          ],
         ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(color: Colors.black.withValues(alpha: 0.14), blurRadius: 18, offset: const Offset(0, 7)),
+          BoxShadow(color: t.withValues(alpha: t == Colors.white ? 0.025 : 0.045), blurRadius: 22, spreadRadius: -10),
+        ],
       ),
       child: child,
     );
@@ -296,7 +304,8 @@ class ScreenFrame extends StatelessWidget {
                     ],
                   ),
                 ),
-                PulseStrip(st: st, height: 40),
+                Container(height: 1, margin: const EdgeInsets.symmetric(horizontal: 16), color: C.line),
+                const SizedBox(height: 6),
                 Expanded(child: child),
               ],
             ),

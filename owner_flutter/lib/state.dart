@@ -825,8 +825,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   WStatus statusOf(OWorker w) => statusOfLive(live[w.id]);
 
   int get _todayStart => dayStartMs(todayKey());
+  int get _yesterdayStart => dayStartMs(addDays(todayKey(), -1));
   List<OSale> get salesToday => sales.where((s) => s.ts >= _todayStart).toList();
-  List<OSale> get salesYesterday => sales.where((s) => s.ts < _todayStart).toList();
+  List<OSale> get salesYesterday => sales.where((s) => s.ts >= _yesterdayStart && s.ts < _todayStart).toList();
   List<OPay> get paysToday => pays.where((p) => p.ts >= _todayStart).toList();
 
   double get totalToday => salesToday.fold<double>(0, (a, s) => a + s.total);

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'aurora.dart';
 import 'haptics.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -18,12 +17,10 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 9),
+      padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
       child: Row(
         children: <Widget>[
-          Container(width: 4, height: 18, decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(4))),
-          const SizedBox(width: 8),
-          Expanded(child: Text(text, style: tx(15.5, w: FontWeight.w700))),
+          Expanded(child: Text(text, style: tx(15, w: FontWeight.w600, c: C.dim))),
           if (trailing != null) trailing!,
         ],
       ),
@@ -46,8 +43,8 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            GlowTile(icon: icon, color: C.faint, size: 72),
-            const SizedBox(height: 16),
+            Icon(icon, size: 58, color: C.faint),
+            const SizedBox(height: 14),
             Text(title, textAlign: TextAlign.center, style: tx(16.5, w: FontWeight.w600)),
             if (hint.isNotEmpty) ...<Widget>[const SizedBox(height: 6), Text(hint, textAlign: TextAlign.center, style: tx(13, c: C.dim, h: 1.5))],
             if (action != null) ...<Widget>[const SizedBox(height: 18), action!],
@@ -93,8 +90,8 @@ Future<bool> confirmBox(BuildContext context, String title, String body, {String
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        GlowTile(icon: danger ? Icons.warning_amber_rounded : Icons.help_outline_rounded, color: danger ? C.bad : C.lime, size: 56),
-        const SizedBox(height: 12),
+        Icon(danger ? Icons.warning_amber_rounded : Icons.help_outline_rounded, size: 44, color: danger ? C.bad : C.violetL),
+        const SizedBox(height: 10),
         Text(title, textAlign: TextAlign.center, style: tx(19, w: FontWeight.w700)),
         const SizedBox(height: 8),
         Text(body, textAlign: TextAlign.center, style: tx(13.5, c: C.dim, h: 1.55)),
@@ -130,11 +127,11 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20), border: Border.all(color: color.withValues(alpha: 0.28))),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          icon != null ? Icon(icon, size: 12, color: color) : Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle, boxShadow: <BoxShadow>[BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 6)])),
+          icon != null ? Icon(icon, size: 12, color: color) : Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 5),
           Text(text, style: tx(11.5, c: color, w: FontWeight.w500)),
         ],
@@ -155,28 +152,23 @@ class Chip2 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Pressable(
-      scale: 0.94,
       onTap: () {
         Hx.tap();
         onTap();
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
+      child: Container(
         margin: const EdgeInsetsDirectional.only(end: 8),
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
-          gradient: on ? C.brandSoft : null,
-          color: on ? null : C.surface2,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: on ? Colors.transparent : C.line),
-          boxShadow: on ? <BoxShadow>[BoxShadow(color: C.lime.withValues(alpha: 0.3), blurRadius: 14, spreadRadius: -4)] : null,
+          color: on ? color.withValues(alpha: 0.22) : C.surface2,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: on ? color : C.line),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            if (icon != null) ...<Widget>[Icon(icon, size: 16, color: on ? C.onBrand : C.dim), const SizedBox(width: 6)],
-            Text(label, style: tx(12.5, c: on ? C.onBrand : C.dim, w: on ? FontWeight.w700 : FontWeight.w400)),
+            if (icon != null) ...<Widget>[Icon(icon, size: 16, color: on ? color : C.dim), const SizedBox(width: 6)],
+            Text(label, style: tx(12.5, c: on ? C.text : C.dim, w: on ? FontWeight.w600 : FontWeight.w400)),
           ],
         ),
       ),
@@ -184,24 +176,14 @@ class Chip2 extends StatelessWidget {
   }
 }
 
-/// زر دائري زجاجي صغير في أعلى الشاشة (مع شارة اختيارية تُركّب فوقه).
-Widget topIcon(IconData icon, VoidCallback onTap, {String? tip, int badge = 0, Color color = C.violetL}) {
-  return Pressable(
-    scale: 0.88,
-    onTap: () {
+/// زر دائري صغير في أعلى الشاشة
+Widget topIcon(IconData icon, VoidCallback onTap, {String? tip}) {
+  return IconButton(
+    tooltip: tip,
+    onPressed: () {
       Hx.tap();
       onTap();
     },
-    child: Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        color: C.surface2.withValues(alpha: 0.85),
-        shape: BoxShape.circle,
-        border: Border.all(color: C.glassEdge),
-        boxShadow: <BoxShadow>[BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 4))],
-      ),
-      child: Icon(icon, size: 19, color: color),
-    ),
+    icon: Icon(icon, color: C.violetL),
   );
 }

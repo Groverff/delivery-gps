@@ -29,14 +29,12 @@ jobs:
           rm -rf build_app/lib build_app/test
           mkdir build_app/lib
           # الملفات المشتركة مع تطبيق العامل (الهوية والأدوات والإعداد)
-          for f in theme widgets pulse haptics util kinds disk api config photo sfx fx; do
+          for f in theme widgets pulse haptics util kinds disk api config photo sfx fx gauges; do
             cp "worker_flutter/lib/$f.dart" "build_app/lib/$f.dart"
           done
           cp owner_flutter/lib/*.dart build_app/lib/
           # الأصوات مشتركة مع تطبيق العامل
-          mkdir -p build_app/assets && cp -r worker_flutter/assets/sfx build_app/assets/sfx
-          # أصول خاصة بتطبيق المالك (شعار الهوية ثلاثي الأبعاد…)
-          if [ -d owner_flutter/assets ]; then cp -r owner_flutter/assets/. build_app/assets/; fi
+          mkdir -p build_app/assets && cp -r worker_flutter/assets/sfx build_app/assets/sfx && cp -r worker_flutter/assets/brand build_app/assets/brand
           cp owner_flutter/pubspec.yaml owner_flutter/analysis_options.yaml build_app/
           # الأيقونات (إن وُجدت)
           if [ -d android-res ]; then cp -r android-res/mipmap-* build_app/android/app/src/main/res/ 2>/dev/null || true; fi

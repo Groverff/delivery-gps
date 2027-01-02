@@ -28,7 +28,7 @@ jobs:
           flutter create --platforms=android --org com.djilox --project-name djilox_worker build_app
           rm -rf build_app/lib build_app/test
           cp -r worker_flutter/lib build_app/lib
-          mkdir -p build_app/assets && cp -r worker_flutter/assets/sfx build_app/assets/sfx
+          mkdir -p build_app/assets && cp -r worker_flutter/assets/sfx build_app/assets/sfx && cp -r worker_flutter/assets/brand build_app/assets/brand
           cp worker_flutter/pubspec.yaml worker_flutter/analysis_options.yaml build_app/
           # الأيقونات (إن وُجدت)
           if [ -d android-res ]; then cp -r android-res/mipmap-* build_app/android/app/src/main/res/ 2>/dev/null || true; fi

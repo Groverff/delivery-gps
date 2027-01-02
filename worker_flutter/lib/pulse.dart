@@ -59,17 +59,17 @@ class PulsePainter extends CustomPainter {
     final shader = ui.Gradient.linear(
       Offset.zero,
       Offset(w, 0),
-      <Color>[C.violet.withValues(alpha: 0.05), C.violetL.withValues(alpha: 0.9), C.glow],
+      <Color>[C.violet.withValues(alpha: 0.04), C.violetL.withValues(alpha: 0.55), C.glow.withValues(alpha: 0.85)],
       <double>[0.0, 0.7, 1.0],
     );
     canvas.drawPath(
       path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 5
+        ..strokeWidth = 3
         ..strokeJoin = StrokeJoin.round
         ..shader = shader
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
     );
     canvas.drawPath(
       path,

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'aurora.dart';
 import 'config.dart';
 import 'ctx.dart';
 import 'fx.dart';
@@ -49,30 +48,20 @@ class _SetupMissing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
-        children: <Widget>[
-          const AuroraBackground(),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Center(
-                child: GlassPanel(
-                  padding: const EdgeInsets.all(26),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      const GlowTile(icon: Icons.cloud_off_rounded, color: C.warn, size: 64),
-                      const SizedBox(height: 18),
-                      Text('لم يُربط التطبيق بقاعدة البيانات', style: tx(20, w: FontWeight.w700), textAlign: TextAlign.center),
-                      const SizedBox(height: 10),
-                      Text('شغّل في Termux:  bash setup-cloud.sh  ثم أعد بناء التطبيق.', style: tx(14, c: C.dim), textAlign: TextAlign.center),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              const Icon(Icons.cloud_off_rounded, size: 64, color: C.warn),
+              const SizedBox(height: 18),
+              Text('لم يُربط التطبيق بقاعدة البيانات', style: tx(20, w: FontWeight.w700), textAlign: TextAlign.center),
+              const SizedBox(height: 10),
+              Text('شغّل في Termux:  bash setup-cloud.sh  ثم أعد بناء التطبيق.', style: tx(14, c: C.dim), textAlign: TextAlign.center),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -144,119 +133,79 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final st = Ctx.of(context).st;
     return Scaffold(
-      body: Stack(
-        children: <Widget>[
-          const AuroraBackground(intensity: 1.25),
-          SafeArea(
-            child: Column(
-              children: <Widget>[
-                PulseStrip(st: st, height: 70),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(26, 12, 26, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        // الشعار ثلاثي الأبعاد مع هالة مدارية
-                        Center(
-                          child: SheenBox(
-                            radius: 30,
-                            period: const Duration(seconds: 5),
-                            child: Container(
-                              width: 96,
-                              height: 96,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(30),
-                                boxShadow: <BoxShadow>[BoxShadow(color: C.lime.withValues(alpha: 0.35), blurRadius: 40, spreadRadius: -8)],
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: Image.asset(
-                                'assets/logo/hq_emblem.png',
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Container(
-                                  decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(30)),
-                                  child: const Icon(Icons.hub_rounded, color: C.onBrand, size: 48),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        GradientText('مركز القيادة', textAlign: TextAlign.center, style: tx(28, w: FontWeight.w800)),
-                        const SizedBox(height: 6),
-                        Text(
-                          _create ? 'أنشئ حساب المالك (أول حساب يصبح المالك)' : 'سجّل دخولك بحساب المالك',
-                          textAlign: TextAlign.center,
-                          style: tx(13.5, c: C.dim),
-                        ),
-                        const SizedBox(height: 22),
-                        GlassPanel(
-                          padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              Directionality(
-                                textDirection: TextDirection.ltr,
-                                child: TextField(
-                                  controller: _mail,
-                                  keyboardType: TextInputType.emailAddress,
-                                  autocorrect: false,
-                                  enableSuggestions: false,
-                                  style: tx(16),
-                                  decoration: InputDecoration(labelText: 'البريد الإلكتروني', labelStyle: tx(13.5, c: C.dim), prefixIcon: const Icon(Icons.alternate_email_rounded, color: C.violetL)),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Directionality(
-                                textDirection: TextDirection.ltr,
-                                child: TextField(
-                                  controller: _pass,
-                                  obscureText: !_show,
-                                  autocorrect: false,
-                                  enableSuggestions: false,
-                                  style: tx(16),
-                                  onSubmitted: (_) => _go(),
-                                  decoration: InputDecoration(
-                                    labelText: 'كلمة السر',
-                                    labelStyle: tx(13.5, c: C.dim),
-                                    prefixIcon: const Icon(Icons.lock_rounded, color: C.violetL),
-                                    suffixIcon: IconButton(
-                                      onPressed: () => setState(() => _show = !_show),
-                                      icon: Icon(_show ? Icons.visibility_off_rounded : Icons.visibility_rounded, color: C.dim),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (_err != null) ...<Widget>[
-                                const SizedBox(height: 12),
-                                Shaker(trigger: _shakeN, sound: false, child: Text(_err!, textAlign: TextAlign.center, style: tx(13.5, c: C.bad, h: 1.5))),
-                              ],
-                              const SizedBox(height: 20),
-                              BigButton(icon: _create ? Icons.person_add_rounded : Icons.login_rounded, label: _create ? 'إنشاء الحساب' : 'دخول', busy: _busy, onTap: _go),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () {
-                                  Hx.tap();
-                                  setState(() {
-                                    _create = !_create;
-                                    _err = null;
-                                  });
-                                },
-                          child: Text(_create ? 'لدي حساب بالفعل — دخول' : 'أول مرة؟ إنشاء حساب المالك', style: tx(14, c: C.violetL)),
-                        ),
-                      ],
+      body: SafeArea(
+        child: Column(
+          children: <Widget>[
+            PulseStrip(st: st, height: 70),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(26, 20, 26, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const Center(child: BrandMark(size: 112)),
+                    const SizedBox(height: 20),
+                    Text('مركز القيادة', textAlign: TextAlign.center, style: tx(26, w: FontWeight.w700)),
+                    const SizedBox(height: 6),
+                    Text(_create ? 'أنشئ حساب المالك (أول حساب يصبح المالك)' : 'سجّل دخولك بحساب المالك', textAlign: TextAlign.center, style: tx(13.5, c: C.dim)),
+                    const SizedBox(height: 26),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: TextField(
+                        controller: _mail,
+                        keyboardType: TextInputType.emailAddress,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        style: tx(16),
+                        decoration: InputDecoration(labelText: 'البريد الإلكتروني', labelStyle: tx(13.5, c: C.dim), prefixIcon: const Icon(Icons.alternate_email_rounded, color: C.violetL)),
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 12),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: TextField(
+                        controller: _pass,
+                        obscureText: !_show,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        style: tx(16),
+                        onSubmitted: (_) => _go(),
+                        decoration: InputDecoration(
+                          labelText: 'كلمة السر',
+                          labelStyle: tx(13.5, c: C.dim),
+                          prefixIcon: const Icon(Icons.lock_rounded, color: C.violetL),
+                          suffixIcon: IconButton(
+                            onPressed: () => setState(() => _show = !_show),
+                            icon: Icon(_show ? Icons.visibility_off_rounded : Icons.visibility_rounded, color: C.dim),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_err != null) ...<Widget>[
+                      const SizedBox(height: 12),
+                      Shaker(trigger: _shakeN, sound: false, child: Text(_err!, textAlign: TextAlign.center, style: tx(13.5, c: C.bad, h: 1.5))),
+                    ],
+                    const SizedBox(height: 22),
+                    BigButton(icon: _create ? Icons.person_add_rounded : Icons.login_rounded, label: _create ? 'إنشاء الحساب' : 'دخول', busy: _busy, onTap: _go),
+                    const SizedBox(height: 10),
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () {
+                              Hx.tap();
+                              setState(() {
+                                _create = !_create;
+                                _err = null;
+                              });
+                            },
+                      child: Text(_create ? 'لدي حساب بالفعل — دخول' : 'أول مرة؟ إنشاء حساب المالك', style: tx(14, c: C.violetL)),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -279,7 +279,7 @@ class AreaChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? C.lime;
+    final c = color ?? C.purple;
     final axis = tx(10, c: C.dim);
     return SizedBox(
       height: height,
@@ -398,7 +398,7 @@ class BarsChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? C.lime;
+    final c = color ?? C.info;
     final axis = tx(10, c: C.dim);
     final val = tx(10.5, w: FontWeight.w700, c: C.text);
     return SizedBox(
@@ -455,7 +455,19 @@ class _BarsPainter extends CustomPainter {
         } else {
           final h = math.max(2.0, x / top * plot.height * t);
           final r = Rect.fromLTWH(cx - barW / 2, plot.bottom - h, barW, h);
-          canvas.drawRRect(_topRound(r, rad), Paint()..color = isHl ? color : color.withValues(alpha: 0.42));
+          // أسطوانة: جسم متدرّج أفقيًا + غطاء بيضاوي فاتح (شكل أعمدة لوحات الأساطيل).
+          final body = isHl ? color : color.withValues(alpha: 0.45);
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(r, const Radius.circular(3)),
+            Paint()
+              ..shader = LinearGradient(
+                colors: <Color>[color.withValues(alpha: isHl ? 0.55 : 0.25), body, color.withValues(alpha: isHl ? 0.55 : 0.25)],
+              ).createShader(r),
+          );
+          canvas.drawOval(
+            Rect.fromCenter(center: Offset(cx, r.top), width: barW, height: math.min(barW * 0.38, 8.0)),
+            Paint()..color = Color.lerp(body, Colors.white, 0.28) ?? body,
+          );
           if (hl != null && hl == i && t > 0.6) {
             _drawText(canvas, fmtCompact(x), Offset(cx, r.top - 15), valStyle, maxWidth: 60, limit: size.width);
           }

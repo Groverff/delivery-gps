@@ -3,31 +3,32 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'fx.dart';
 
-/// هوية «نبض التوزيع»: ليل بنفسجي، وخط نبض حي يمرّ في كل شاشة.
+/// هوية «نبض التوزيع» — ثيم «الفحم»: رمادي داكن هادئ وبطاقات رفيعة الحواف
+/// وزر رئيسي كريمي، والنبض الحي يمرّ في كل شاشة بخط كريمي رفيع.
 class C {
-  static const Color bg = Color(0xFF07030F);
-  static const Color surface = Color(0xFF110A20);
-  static const Color surface2 = Color(0xFF1A1030);
-  static const Color surface3 = Color(0xFF241744);
-  static const Color violet = Color(0xFF8B5CF6);
-  static const Color violetL = Color(0xFFA78BFA);
-  static const Color glow = Color(0xFFC084FC);
-  static const Color pink = Color(0xFFF472B6);
-  static const Color text = Color(0xFFF3EEFF);
-  static const Color dim = Color(0xFF9B8FBF);
-  static const Color faint = Color(0xFF5F5480);
-  static const Color ok = Color(0xFF34D399);
-  static const Color warn = Color(0xFFFBBF24);
-  static const Color bad = Color(0xFFF87171);
-  static const Color line = Color(0x24FFFFFF);
+  static const Color bg = Color(0xFF0B0B0C);
+  static const Color surface = Color(0xFF131314);
+  static const Color surface2 = Color(0xFF1A1A1B);
+  static const Color surface3 = Color(0xFF242425);
+  static const Color violet = Color(0xFFE6EBA6);
+  static const Color violetL = Color(0xFFE6EBA6);
+  static const Color glow = Color(0xFFF1F5C4);
+  static const Color pink = Color(0xFFE08FB5);
+  static const Color text = Color(0xFFF2F2EE);
+  static const Color dim = Color(0xFF9C9C97);
+  static const Color faint = Color(0xFF70706C);
+  static const Color ok = Color(0xFF3DD68C);
+  static const Color warn = Color(0xFFF5B740);
+  static const Color bad = Color(0xFFF26D6D);
+  static const Color line = Color(0x1FFFFFFF);
 
-  /// لون النص/الأيقونات المرسومة فوق تعبئة العلامة (brand): أبيض هنا، وداكن في هوية المالك.
-  static const Color onBrand = Colors.white;
+  /// لون النص/الأيقونات المرسومة فوق تعبئة العلامة (brand): داكن لأن التعبئة كريمية.
+  static const Color onBrand = Color(0xFF16170E);
 
   static const LinearGradient brand = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: <Color>[Color(0xFF7C3AED), Color(0xFFC084FC)],
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: <Color>[Color(0xFFEDF1B4), Color(0xFFDDE397)],
   );
 }
 
@@ -48,7 +49,9 @@ ThemeData buildTheme() {
     canvasColor: C.surface,
     colorScheme: const ColorScheme.dark(
       primary: C.violet,
+      onPrimary: C.onBrand,
       secondary: C.glow,
+      onSecondary: C.onBrand,
       surface: C.surface,
       error: C.bad,
     ),
@@ -62,9 +65,9 @@ ThemeData buildTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: C.surface2,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: C.line)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: C.violetL, width: 1.5)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.line)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.violetL, width: 1.2)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     ),
   );

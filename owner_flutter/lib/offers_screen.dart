@@ -110,7 +110,7 @@ class OffersScreen extends StatelessWidget {
               onTap: () => Navigator.of(ctx).pop(kind),
               child: Container(
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(20), border: Border.all(color: C.line)),
+                decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
                 child: Row(
                   children: <Widget>[
                     Container(width: 44, height: 44, decoration: BoxDecoration(color: _kindColor(kind).withValues(alpha: 0.14), shape: BoxShape.circle), child: Icon(_kindIcon(kind), color: _kindColor(kind))),

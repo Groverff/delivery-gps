@@ -284,7 +284,6 @@ class FxSwitch extends StatelessWidget {
             color: value ? C.violet : C.surface3,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: value ? Colors.transparent : C.line),
-            boxShadow: value ? <BoxShadow>[BoxShadow(color: C.violet.withValues(alpha: 0.4), blurRadius: 12)] : null,
           ),
           child: AnimatedAlign(
             duration: const Duration(milliseconds: 320),
@@ -431,7 +430,7 @@ class _SlideToConfirmState extends State<SlideToConfirm> {
                   child: Container(
                     width: knob,
                     height: knob,
-                    decoration: BoxDecoration(shape: BoxShape.circle, gradient: C.brand, boxShadow: <BoxShadow>[BoxShadow(color: col.withValues(alpha: 0.5), blurRadius: 14)]),
+                    decoration: BoxDecoration(shape: BoxShape.circle, gradient: C.brand),
                     child: Icon(_done ? Icons.check_rounded : (rtl ? Icons.keyboard_double_arrow_left_rounded : Icons.keyboard_double_arrow_right_rounded), color: C.onBrand, size: 26),
                   ),
                 ),
@@ -1315,7 +1314,7 @@ class _SoundSettingsCardState extends State<SoundSettingsCard> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: C.line)),
+      decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
       child: Column(
         children: <Widget>[
           Row(

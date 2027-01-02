@@ -18,7 +18,7 @@ import 'widgets.dart';
 // ───────────────────── شريط الأرقام ─────────────────────
 
 class StatPillData {
-  const StatPillData(this.icon, this.label, this.value, {this.color = C.glow, this.onTap});
+  const StatPillData(this.icon, this.label, this.value, {this.color = C.dim, this.onTap});
   final IconData icon;
   final String label;
   final String value;
@@ -26,7 +26,7 @@ class StatPillData {
   final VoidCallback? onTap;
 }
 
-/// صف أقراص صغيرة بأهم الأرقام الآن (يُمرَّر أفقيًا).
+/// شريط أقراص صغيرة بأهم الأرقام الآن (يُمرَّر أفقيًا) — على نسق شريط الحالة العلوي في لوحات الأساطيل.
 class StatStrip extends StatelessWidget {
   const StatStrip({super.key, required this.items});
   final List<StatPillData> items;
@@ -52,17 +52,17 @@ class StatStrip extends StatelessWidget {
       onTap: d.onTap,
       scale: 0.96,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(24), border: Border.all(color: C.line)),
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(22), border: Border.all(color: C.line)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(d.icon, size: 17, color: d.color),
-            const SizedBox(width: 7),
-            Text(d.label, style: tx(11.5, c: C.dim)),
-            const SizedBox(width: 7),
-            Text(d.value, style: tx(14, w: FontWeight.w800)),
+            Icon(d.icon, size: 15, color: d.color),
+            const SizedBox(width: 6),
+            Text(d.label, style: tx(11, c: C.dim)),
+            const SizedBox(width: 6),
+            Text(d.value, style: tx(13, w: FontWeight.w700)),
           ],
         ),
       ),
@@ -128,8 +128,8 @@ class _AlertQueueState extends State<AlertQueue> {
                     padding: const EdgeInsetsDirectional.only(end: 5),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: _sevColor(s).withValues(alpha: 0.16), borderRadius: BorderRadius.circular(10)),
-                      child: Text('${_sevLabel(s)} ${n[s]}', style: tx(10.5, c: _sevColor(s), w: FontWeight.w700)),
+                      decoration: BoxDecoration(color: _sevColor(s).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8), border: Border.all(color: _sevColor(s).withValues(alpha: 0.3))),
+                      child: Text('${_sevLabel(s)} ${n[s]}', style: tx(10.5, c: _sevColor(s), w: FontWeight.w600)),
                     ),
                   ),
               const Spacer(),
@@ -148,38 +148,53 @@ class _AlertQueueState extends State<AlertQueue> {
 
   Widget _row(QItem q) {
     final col = _sevColor(q.sev);
+    final tinted = q.sev != Sev.info;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Pressable(
         onTap: q.onTap,
-        scale: 0.98,
+        scale: 0.985,
         child: Container(
-          decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(20), border: Border.all(color: q.sev == Sev.critical ? col.withValues(alpha: 0.5) : C.line)),
+          decoration: BoxDecoration(
+            color: tinted ? Color.alphaBlend(col.withValues(alpha: 0.11), C.surface2) : C.surface2,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: tinted ? col.withValues(alpha: 0.30) : C.line),
+          ),
           child: Stack(
             children: <Widget>[
               Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(18, 11, 12, 11),
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 11, 10, 11),
                 child: Row(
                   children: <Widget>[
-                    Container(width: 38, height: 38, decoration: BoxDecoration(color: col.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)), child: Icon(q.icon, color: col, size: 21)),
+                    Container(width: 34, height: 34, decoration: BoxDecoration(color: col.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)), child: Icon(q.icon, color: col, size: 19)),
                     const SizedBox(width: 11),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text(q.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: tx(13.5, w: FontWeight.w600, h: 1.3)),
-                          if (q.sub.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(q.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(11.5, c: C.dim))),
+                          Row(
+                            children: <Widget>[
+                              Flexible(child: Text(q.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: tx(13, w: FontWeight.w600, h: 1.3))),
+                              const SizedBox(width: 7),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                decoration: BoxDecoration(color: col.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(6)),
+                                child: Text(_sevLabel(q.sev), style: tx(9.5, c: col, w: FontWeight.w700)),
+                              ),
+                            ],
+                          ),
+                          if (q.sub.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(q.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(11, c: C.dim))),
                         ],
                       ),
                     ),
                     const SizedBox(width: 8),
-                    if (q.sev == Sev.critical) const PulseDot(color: C.bad, size: 9) else Text(_sevLabel(q.sev), style: tx(10.5, c: col, w: FontWeight.w700)),
-                    const SizedBox(width: 4),
+                    if (q.sev == Sev.critical) const PulseDot(color: C.bad, size: 8),
+                    const SizedBox(width: 2),
                     const Icon(Icons.chevron_left_rounded, color: C.faint),
                   ],
                 ),
               ),
-              PositionedDirectional(start: 0, top: 12, bottom: 12, child: Container(width: 4, decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(4)))),
+              PositionedDirectional(start: 0, top: 0, bottom: 0, child: Container(width: 3, decoration: BoxDecoration(color: col, borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(14))))),
             ],
           ),
         ),
@@ -279,7 +294,7 @@ class WorkersBoard extends StatelessWidget {
     return Container(
       width: width,
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(26), border: Border.all(color: C.line)),
+      decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -287,13 +302,13 @@ class WorkersBoard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(6, 4, 6, 10),
             child: Row(
               children: <Widget>[
-                Container(width: 10, height: 10, decoration: BoxDecoration(color: col.color, shape: BoxShape.circle)),
+                Container(width: 8, height: 8, decoration: BoxDecoration(color: col.color, shape: BoxShape.circle)),
                 const SizedBox(width: 8),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[Text(col.title, style: tx(14.5, w: FontWeight.w700)), Text(col.hint, style: tx(10.5, c: C.faint))])),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                  decoration: BoxDecoration(color: col.color.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(10)),
-                  child: Text('${ws.length}', style: tx(12, c: col.color, w: FontWeight.w800)),
+                  decoration: BoxDecoration(color: col.color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
+                  child: Text('${ws.length}', style: tx(12, c: col.color, w: FontWeight.w700)),
                 ),
               ],
             ),
@@ -320,7 +335,7 @@ class WorkersBoard extends StatelessWidget {
         scale: 0.98,
         child: Container(
           padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(20), border: Border.all(color: C.line)),
+          decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -376,7 +391,7 @@ class WorkersBoard extends StatelessWidget {
   Widget _chip(IconData icon, String text) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: C.bg.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: C.surface3, borderRadius: BorderRadius.circular(8)),
       child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[Icon(icon, size: 13, color: C.dim), const SizedBox(width: 4), ConstrainedBox(constraints: const BoxConstraints(maxWidth: 110), child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(11, w: FontWeight.w600)))]),
     );
   }
@@ -386,7 +401,7 @@ class WorkersBoard extends StatelessWidget {
       onTap: onTap,
       child: Opacity(
         opacity: onTap == null ? 0.35 : 1,
-        child: Container(width: 44, height: 44, decoration: BoxDecoration(color: C.surface3, shape: BoxShape.circle, border: Border.all(color: C.line)), child: Icon(icon, size: 19, color: C.glow)),
+        child: Container(width: 44, height: 44, decoration: BoxDecoration(color: Colors.transparent, shape: BoxShape.circle, border: Border.all(color: C.line)), child: Icon(icon, size: 18, color: C.violetL)),
       ),
     );
   }

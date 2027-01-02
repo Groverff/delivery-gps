@@ -894,7 +894,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             border: Border.all(color: active ? C.glow : C.line),
             boxShadow: <BoxShadow>[BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 12)],
           ),
-          child: Icon(icon, color: active ? Colors.white : C.violetL, size: 22),
+          child: Icon(icon, color: active ? C.onBrand : C.violetL, size: 22),
         ),
       ),
     );
@@ -937,7 +937,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               width: 50,
               height: 50,
               decoration: const BoxDecoration(gradient: C.brand, shape: BoxShape.circle),
-              child: Icon(_icon(s), color: Colors.white, size: 30),
+              child: Icon(_icon(s), color: C.onBrand, size: 30),
             ),
             const SizedBox(width: 12),
             Expanded(child: Text(_instr(s), style: tx(15, w: FontWeight.w600, h: 1.35))),

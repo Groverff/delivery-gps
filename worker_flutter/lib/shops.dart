@@ -153,7 +153,7 @@ class KindChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: on ? color.withValues(alpha: 0.26) : C.surface2,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: on ? color : C.line),
           ),
           child: Row(
@@ -242,7 +242,7 @@ class _ShopTile extends StatelessWidget {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                           decoration: BoxDecoration(color: C.violet, borderRadius: BorderRadius.circular(10)),
-                          child: Text('$index', style: tx(10.5, w: FontWeight.w700)),
+                          child: Text('$index', style: tx(10.5, c: C.onBrand, w: FontWeight.w800)),
                         ),
                       ),
                   ],
@@ -278,7 +278,7 @@ class _ShopTile extends StatelessWidget {
     return Container(
       alignment: al,
       padding: const EdgeInsets.symmetric(horizontal: 22),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(8)),
       child: Icon(icon, color: color, size: 28),
     );
   }

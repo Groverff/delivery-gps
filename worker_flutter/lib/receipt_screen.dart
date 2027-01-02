@@ -221,7 +221,6 @@ class _ReceiptScreenState extends State<ReceiptScreen> with SingleTickerProvider
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(6),
-          boxShadow: <BoxShadow>[BoxShadow(color: C.violet.withValues(alpha: 0.35), blurRadius: 30, offset: const Offset(0, 12))],
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(6),

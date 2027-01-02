@@ -22,7 +22,7 @@ class WorkerBento extends StatelessWidget {
   Widget _card({required Widget child, EdgeInsets padding = const EdgeInsets.all(14)}) {
     return Container(
       padding: padding,
-      decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: C.line)),
+      decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
       child: child,
     );
   }
@@ -50,27 +50,27 @@ class WorkerBento extends StatelessWidget {
 
     final hero = TiltCard(
       child: Container(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
         decoration: BoxDecoration(
-          gradient: C.brand,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: <BoxShadow>[BoxShadow(color: C.violet.withValues(alpha: 0.35), blurRadius: 34, spreadRadius: -8)],
+          color: C.surface2,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: C.line),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Row(
               children: <Widget>[
-                const Icon(Icons.trending_up_rounded, color: C.onBrand, size: 20),
+                const Icon(Icons.trending_up_rounded, color: C.violetL, size: 20),
                 const SizedBox(width: 6),
-                Expanded(child: Text('مبيعاتي اليوم', style: tx(13, c: C.onBrand.withValues(alpha: 0.75), w: FontWeight.w600))),
+                Expanded(child: Text('مبيعاتي اليوم', style: tx(13, c: C.dim, w: FontWeight.w600))),
                 if (delta != null)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(20)),
+                    decoration: BoxDecoration(color: (delta >= 0 ? C.ok : C.bad).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
-                      Icon(delta >= 0 ? Icons.arrow_drop_up_rounded : Icons.arrow_drop_down_rounded, size: 18, color: C.onBrand),
-                      Text('${delta.abs().toStringAsFixed(delta.abs() >= 10 ? 0 : 1)}%', textDirection: TextDirection.ltr, style: tx(11.5, c: C.onBrand, w: FontWeight.w700)),
+                      Icon(delta >= 0 ? Icons.arrow_drop_up_rounded : Icons.arrow_drop_down_rounded, size: 18, color: delta >= 0 ? C.ok : C.bad),
+                      Text('${delta.abs().toStringAsFixed(delta.abs() >= 10 ? 0 : 1)}%', textDirection: TextDirection.ltr, style: tx(11.5, c: delta >= 0 ? C.ok : C.bad, w: FontWeight.w700)),
                     ]),
                   ),
               ],
@@ -82,15 +82,15 @@ class WorkerBento extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  CountUp(value: sold, format: money, style: tx(40, c: C.onBrand, w: FontWeight.w800, h: 1.1)),
+                  CountUp(value: sold, format: money, style: tx(38, c: C.text, w: FontWeight.w800, h: 1.1)),
                   const SizedBox(width: 8),
-                  Text(st.currency, style: tx(15, c: C.onBrand.withValues(alpha: 0.7), w: FontWeight.w600)),
+                  Text(st.currency, style: tx(15, c: C.dim, w: FontWeight.w600)),
                 ],
               ),
             ),
-            if (weekSum > 0) ...<Widget>[const SizedBox(height: 6), FxSpark(values: wk, color: Colors.white.withValues(alpha: 0.9), height: 44)],
+            if (weekSum > 0) ...<Widget>[const SizedBox(height: 6), FxSpark(values: wk, color: C.violetL, height: 44)],
             const SizedBox(height: 4),
-            Text(avg > 0 ? 'مقارنة بمتوسط الأيام الستة الماضية (${money(avg)})' : 'ابدأ أول توصيلة لترى المقارنة', maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(11, c: C.onBrand.withValues(alpha: 0.65))),
+            Text(avg > 0 ? 'مقارنة بمتوسط الأيام الستة الماضية (${money(avg)})' : 'ابدأ أول توصيلة لترى المقارنة', maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(11, c: C.dim)),
           ],
         ),
       ),

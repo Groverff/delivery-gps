@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'ctx.dart';
 import 'fx.dart';
+import 'gauges.dart';
 import 'haptics.dart';
 import 'map_screen.dart';
 import 'models.dart';
@@ -43,26 +44,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _dockItem(IconData icon, String label, int i) {
-    final on = _tab == i;
-    return Expanded(
-      child: Pressable(
-        onTap: () => _go(i),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(color: on ? C.violet.withValues(alpha: 0.16) : Colors.transparent, borderRadius: BorderRadius.circular(24)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(icon, size: on ? 27 : 24, color: on ? C.glow : C.dim),
-              const SizedBox(height: 3),
-              AnimatedOpacity(opacity: on ? 1 : 0, duration: const Duration(milliseconds: 200), child: Text(label, style: tx(10.5, c: C.glow, w: FontWeight.w600))),
-            ],
-          ),
-        ),
-      ),
-    );
+    return DockItem(icon: icon, label: label, on: _tab == i, onTap: () => _go(i));
   }
 
   @override
@@ -100,34 +82,20 @@ class _HomeShellState extends State<HomeShell> {
             left: 14,
             right: 14,
             bottom: 12 + MediaQuery.of(context).padding.bottom * 0.5,
-            child: GlassBox(
-              blur: true,
-              radius: 30,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              tint: C.violet,
-              child: Row(
-                children: <Widget>[
-                  _dockItem(Icons.favorite_rounded, 'نبضي', 0),
-                  _dockItem(Icons.storefront_rounded, 'المحلات', 1),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Pressable(
-                      onTap: () {
-                        Hx.light();
-                        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MapScreen()));
-                      },
-                      child: Container(
-                        width: 58,
-                        height: 58,
-                        decoration: BoxDecoration(gradient: C.brand, shape: BoxShape.circle, boxShadow: <BoxShadow>[BoxShadow(color: C.violet.withValues(alpha: 0.6), blurRadius: 20, offset: const Offset(0, 4))]),
-                        child: const Icon(Icons.navigation_rounded, color: Colors.white, size: 28),
-                      ),
-                    ),
-                  ),
-                  _dockItem(Icons.inventory_2_rounded, 'سيارتي', 2),
-                  _dockItem(Icons.receipt_long_rounded, 'السجل', 3),
-                ],
-              ),
+            child: DockBar(
+              children: <Widget>[
+                _dockItem(Icons.favorite_rounded, 'نبضي', 0),
+                _dockItem(Icons.storefront_rounded, 'المحلات', 1),
+                DockFab(
+                  icon: Icons.navigation_rounded,
+                  onTap: () {
+                    Hx.light();
+                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MapScreen()));
+                  },
+                ),
+                _dockItem(Icons.inventory_2_rounded, 'سيارتي', 2),
+                _dockItem(Icons.receipt_long_rounded, 'السجل', 3),
+              ],
             ),
           ),
         ],
@@ -266,11 +234,13 @@ class HomeTab extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
+                const BrandMark(size: 40),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text('أهلًا ${st.workerName}', style: tx(21, w: FontWeight.w700)),
+                      Text('أهلًا ${st.workerName}', style: tx(19, w: FontWeight.w700)),
                       const SizedBox(height: 2),
                       Text(dmy(DateTime.now()), style: tx(12.5, c: C.dim)),
                     ],
@@ -421,7 +391,7 @@ class _SyncChip extends StatelessWidget {
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(color: col.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: col.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
         child: Row(children: <Widget>[Icon(icon, size: 18, color: col), if (txt.isNotEmpty) ...<Widget>[const SizedBox(width: 4), Text(txt, style: tx(12, c: col, w: FontWeight.w600))]]),
       ),
     );
@@ -528,7 +498,7 @@ class _VanTabState extends State<VanTab> {
                         },
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                    decoration: BoxDecoration(color: _edit ? C.surface2 : C.violet.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(20), border: Border.all(color: _edit ? C.line : C.violetL)),
+                    decoration: BoxDecoration(color: _edit ? C.surface2 : C.violet.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(12), border: Border.all(color: _edit ? C.line : C.violetL)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
                       Icon(_edit ? Icons.close_rounded : Icons.edit_rounded, size: 17, color: C.violetL),
                       const SizedBox(width: 6),
@@ -539,13 +509,7 @@ class _VanTabState extends State<VanTab> {
               ],
             ),
             const SizedBox(height: 10),
-            Row(
-              children: <Widget>[
-                Kpi(icon: Icons.inventory_2_rounded, value: '$kinds', caption: 'صنف في السيارة'),
-                const SizedBox(width: 10),
-                Kpi(icon: Icons.account_balance_wallet_rounded, value: money(value), caption: 'القيمة ${st.currency}'),
-              ],
-            ),
+            _vanHero(st, all, kinds, value),
             const SizedBox(height: 12),
             if (_edit) ...<Widget>[
               Text('اكتب الكمية الموجودة فعلًا في سيارتك لكل صنف، ثم اضغط حفظ.', style: tx(12.5, c: C.dim, h: 1.5)),
@@ -571,10 +535,77 @@ class _VanTabState extends State<VanTab> {
               ),
             if (all.isEmpty)
               GlassBox(child: Row(children: <Widget>[const Icon(Icons.inbox_rounded, color: C.dim), const SizedBox(width: 10), Expanded(child: Text('لا توجد منتجات مخصّصة لك بعد. اطلب من المالك إضافتها.', style: tx(13.5, c: C.dim, h: 1.5)))])),
-            for (final p in shown) _row(st, p),
+            if (_edit)
+              for (final p in shown) _row(st, p)
+            else if (shown.isNotEmpty)
+              CargoGrid(
+                lowAt: 3,
+                slots: <CargoSlot>[
+                  for (final p in shown)
+                    CargoSlot(name: p.name, qty: st.vanQty(p.id) < 0 ? 0.0 : st.vanQty(p.id), unit: p.unit, photo: p.photo, note: boxText(st.vanQty(p.id) < 0 ? 0.0 : st.vanQty(p.id), st.boxOf(p))),
+                ],
+                onTap: (i) {
+                  Hx.tap();
+                  setState(() => _edit = true);
+                },
+              ),
           ],
         );
       },
+    );
+  }
+
+  /// بطاقة رأس: عدّاد تعبئة السيارة + شريط حصص الأصناف بقيمتها
+  Widget _vanHero(AppState st, List<Product> all, int kinds, double value) {
+    const palette = <Color>[C.violetL, C.glow, C.ok, C.warn, C.pink, C.dim];
+    final vals = <MapEntry<String, double>>[];
+    for (final p in all) {
+      final q = st.vanQty(p.id);
+      if (q > 0) vals.add(MapEntry<String, double>(p.name, q * (p.price > 0 ? p.price : 1)));
+    }
+    vals.sort((a, b) => b.value.compareTo(a.value));
+    final top = vals.take(5).toList();
+    var rest = 0.0;
+    for (var i = 5; i < vals.length; i++) {
+      rest += vals[i].value;
+    }
+    final segs = <LoadSeg>[
+      for (var i = 0; i < top.length; i++) LoadSeg(top[i].value, palette[i % palette.length]),
+      if (rest > 0) LoadSeg(rest, C.faint),
+    ];
+    return GlassBox(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+      child: Row(
+        children: <Widget>[
+          ArcGauge(value: kinds.toDouble(), max: all.isEmpty ? 1.0 : all.length.toDouble(), label: 'أصناف جاهزة', unit: 'من ${all.length}', size: 118, color: kinds == all.length ? C.ok : C.glow),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('قيمة الحمولة', style: tx(11.5, c: C.dim)),
+                CountUp(value: value, format: (v) => '${money(v)} ${st.currency}', style: tx(21, w: FontWeight.w800)),
+                const SizedBox(height: 10),
+                LoadBar(segs: segs),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  children: <Widget>[
+                    for (var i = 0; i < top.length && i < 3; i++)
+                      Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                        Container(width: 8, height: 8, decoration: BoxDecoration(color: palette[i % palette.length], shape: BoxShape.circle)),
+                        const SizedBox(width: 4),
+                        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 84), child: Text(top[i].key, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(10.5, c: C.dim))),
+                      ]),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

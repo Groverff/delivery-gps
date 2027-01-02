@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'aurora.dart';
 import 'charts.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -18,58 +17,27 @@ class Seg {
   final Color color;
 }
 
-/// بطاقة سطح فحمية بحدّ رفيع وزوايا مستديرة؛ glow = توهّج بنفسجي خفيف،
-/// وedge = حدّ متدرّج حول البطاقة (تعبئة الحدّ بلوّن مضيء والداخل سطح داكن).
+/// بطاقة سطح فحمي بحدّ رفيع وزوايا مستديرة؛ glow = حافة كريمية أوضح (بلا توهّج).
 class DCard extends StatelessWidget {
-  const DCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.glow = false, this.radius = 24, this.color, this.edge});
+  const DCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.glow = false, this.radius = 16, this.color});
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
   final bool glow;
   final double radius;
   final Color? color;
-  final Color? edge;
 
   @override
   Widget build(BuildContext context) {
-    final Widget box;
-    if (edge != null) {
-      box = Container(
-        padding: const EdgeInsets.all(1.3),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: <Color>[edge!.withValues(alpha: 0.85), edge!.withValues(alpha: 0.08)]),
-          borderRadius: BorderRadius.circular(radius + 1.3),
-          boxShadow: <BoxShadow>[BoxShadow(color: edge!.withValues(alpha: 0.22), blurRadius: 26, spreadRadius: -8)],
-        ),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: color ?? C.surface,
-            gradient: color == null ? const LinearGradient(
-              begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: <Color>[Color(0xFF191E2B), Color(0xFF10131C)],
-            ) : null,
-            borderRadius: BorderRadius.circular(radius),
-          ),
-          child: child,
-        ),
-      );
-    } else {
-      box = Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          color: color ?? C.surface,
-          gradient: color == null ? const LinearGradient(
-            begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: <Color>[Color(0xFF191E2B), Color(0xFF10131C)],
-          ) : null,
-          borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: glow ? C.violet.withValues(alpha: 0.38) : C.line),
-          boxShadow: glow ? <BoxShadow>[BoxShadow(color: C.violet.withValues(alpha: 0.14), blurRadius: 30, spreadRadius: -8)] : <BoxShadow>[BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 18, offset: const Offset(0, 7))],
-        ),
-        child: child,
-      );
-    }
+    final box = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color ?? C.surface2,
+        borderRadius: BorderRadius.circular(radius > 18 ? 18.0 : radius),
+        border: Border.all(color: glow ? C.lime.withValues(alpha: 0.35) : C.line),
+      ),
+      child: child,
+    );
     if (onTap == null) return box;
     return Pressable(onTap: onTap, scale: 0.985, child: box);
   }
@@ -129,7 +97,7 @@ class DeltaChip extends StatelessWidget {
     final a = p.abs();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -148,7 +116,7 @@ class MiniStat {
   final String value;
 }
 
-/// بطاقة المؤشر الرئيسية: رقم رئيسي + تغيّر + رسم نبض + حتى 3 أرقام صغيرة.
+/// البطاقة الرئيسية الداكنة: رقم رئيسي + تغيّر + رسم نبض + حتى 3 أرقام صغيرة.
 class KpiHero extends StatelessWidget {
   const KpiHero({super.key, required this.label, required this.value, this.unit, this.deltaPct, this.spark = const <double>[], this.stats = const <MiniStat>[]});
   final String label;
@@ -160,55 +128,52 @@ class KpiHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = C.onBrand;
-    return SheenBox(
-      radius: 28,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-        decoration: BoxDecoration(
-          gradient: C.brand,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: <BoxShadow>[BoxShadow(color: C.lime.withValues(alpha: 0.18), blurRadius: 34, spreadRadius: -10)],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(12.5, c: dark.withValues(alpha: 0.7), w: FontWeight.w600))),
-                if (deltaPct != null) DeltaChip(pct: deltaPct!, onBrand: true),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                Expanded(child: DBig(value, unit: unit, color: dark, size: 38)),
-                if (spark.length > 1) SizedBox(width: 110, child: Sparkline(values: spark, color: dark.withValues(alpha: 0.85), height: 44)),
-              ],
-            ),
-            if (stats.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 14),
-              Container(height: 1, color: dark.withValues(alpha: 0.14)),
-              const SizedBox(height: 12),
-              Row(
-                children: <Widget>[
-                  for (final s in stats.take(3))
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(s.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(10.5, c: dark.withValues(alpha: 0.62), w: FontWeight.w500)),
-                          const SizedBox(height: 2),
-                          FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(s.value, style: tx(16, c: dark, w: FontWeight.w700))),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
+    final dark = C.text;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: C.surface2,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: C.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(12.5, c: dark.withValues(alpha: 0.7), w: FontWeight.w600))),
+              if (deltaPct != null) DeltaChip(pct: deltaPct!),
             ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              Expanded(child: DBig(value, unit: unit, color: dark, size: 38)),
+              if (spark.length > 1) SizedBox(width: 110, child: Sparkline(values: spark, color: C.lime, height: 44)),
+            ],
+          ),
+          if (stats.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 14),
+            Container(height: 1, color: dark.withValues(alpha: 0.14)),
+            const SizedBox(height: 12),
+            Row(
+              children: <Widget>[
+                for (final s in stats.take(3))
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(s.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(10.5, c: dark.withValues(alpha: 0.62), w: FontWeight.w500)),
+                        const SizedBox(height: 2),
+                        FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(s.value, style: tx(16, c: dark, w: FontWeight.w700))),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -320,7 +285,7 @@ class _LivePillState extends State<LivePill> with SingleTickerProviderStateMixin
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-      decoration: BoxDecoration(color: C.lime.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(20), border: Border.all(color: C.lime.withValues(alpha: 0.30))),
+      decoration: BoxDecoration(color: C.lime.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12), border: Border.all(color: C.lime.withValues(alpha: 0.30))),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -425,7 +390,7 @@ class FilterChips2 extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
                   color: it.key == selected ? C.lime : C.surface2,
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: it.key == selected ? C.lime : C.line),
                 ),
                 child: Row(

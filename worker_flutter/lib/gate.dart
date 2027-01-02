@@ -132,13 +132,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Container(
-                      width: 84,
-                      height: 84,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(gradient: C.brand, borderRadius: BorderRadius.circular(28), boxShadow: <BoxShadow>[BoxShadow(color: C.violet.withValues(alpha: 0.5), blurRadius: 30)]),
-                      child: const Icon(Icons.key_rounded, color: Colors.white, size: 40),
-                    ),
+                    const Center(child: BrandMark(size: 112)),
                     const SizedBox(height: 22),
                     Text('ربط هذا الجهاز', textAlign: TextAlign.center, style: tx(24, w: FontWeight.w700)),
                     const SizedBox(height: 8),
@@ -260,7 +254,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(color: _ok ? C.violet : C.faint, width: 2),
                           ),
-                          child: _ok ? const Icon(Icons.check_rounded, size: 18, color: Colors.white) : null,
+                          child: _ok ? const Icon(Icons.check_rounded, size: 18, color: C.onBrand) : null,
                         ),
                         const SizedBox(width: 12),
                         Expanded(child: Text('قرأت ما سبق وأوافق على تسجيل موقعي أثناء الدوام', style: tx(13.5))),

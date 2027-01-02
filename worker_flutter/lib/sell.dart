@@ -361,7 +361,7 @@ class _SellScreenState extends State<SellScreen> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: <Color>[color.withValues(alpha: 0.20), C.surface2]),
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: color.withValues(alpha: 0.45)),
               ),
               child: Column(
@@ -699,7 +699,7 @@ class _SellScreenState extends State<SellScreen> {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: C.surface2,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: q > 0 ? C.violetL : C.line, width: q > 0 ? 1.5 : 1),
       ),
       child: Column(

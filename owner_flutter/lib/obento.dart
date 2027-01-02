@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'aurora.dart';
 import 'dash.dart';
 import 'fx.dart';
 import 'omodels.dart';
@@ -23,7 +22,7 @@ class OwnerBento extends StatelessWidget {
   }
 
   Widget _mini(String label, String value) {
-    final dark = C.onBrand;
+    final dark = C.text;
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,17 +49,15 @@ class OwnerBento extends StatelessWidget {
     final avg = prev / 6;
     final ring = avg > 0 ? today / avg : (today > 0 ? 1.0 : 0.0);
     final weekSum = wk.fold<double>(0, (a, b) => a + b);
-    final dark = C.onBrand;
+    final dark = C.text;
 
     final hero = TiltCard(
-      child: SheenBox(
-        radius: 28,
-        child: Container(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
         decoration: BoxDecoration(
-          gradient: C.brand,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: <BoxShadow>[BoxShadow(color: C.lime.withValues(alpha: 0.2), blurRadius: 34, spreadRadius: -10)],
+          color: C.surface2,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: C.line),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -70,7 +67,7 @@ class OwnerBento extends StatelessWidget {
                 Icon(Icons.trending_up_rounded, color: dark, size: 20),
                 const SizedBox(width: 6),
                 Expanded(child: Text('مبيعات اليوم', style: tx(13, c: dark.withValues(alpha: 0.7), w: FontWeight.w600))),
-                if (delta != null) DeltaChip(pct: delta, onBrand: true),
+                if (delta != null) DeltaChip(pct: delta),
               ],
             ),
             const SizedBox(height: 6),
@@ -86,7 +83,7 @@ class OwnerBento extends StatelessWidget {
                 ],
               ),
             ),
-            if (weekSum > 0) ...<Widget>[const SizedBox(height: 6), FxSpark(values: wk, color: dark.withValues(alpha: 0.85), height: 46)],
+            if (weekSum > 0) ...<Widget>[const SizedBox(height: 6), FxSpark(values: wk, color: C.lime, height: 46)],
             const SizedBox(height: 10),
             Container(height: 1, color: dark.withValues(alpha: 0.14)),
             const SizedBox(height: 10),
@@ -98,7 +95,6 @@ class OwnerBento extends StatelessWidget {
               ],
             ),
           ],
-        ),
         ),
       ),
     );

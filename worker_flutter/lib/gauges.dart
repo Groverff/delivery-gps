@@ -316,19 +316,19 @@ class CargoGrid extends StatelessWidget {
 
 // ───────────────────── تبويبات مجزّأة ─────────────────────
 
-/// أزرار تبويب بقرص يتنقّل بسلاسة (ارتفاع 44 على الأقل لسهولة اللمس).
+/// تبويبات بخط سفلي (مع شارة عدد اختيارية) — ارتفاع 44 على الأقل لسهولة اللمس.
 class SegTabs extends StatelessWidget {
-  const SegTabs({super.key, required this.labels, required this.index, required this.onChanged, this.icons});
+  const SegTabs({super.key, required this.labels, required this.index, required this.onChanged, this.icons, this.counts});
   final List<String> labels;
   final int index;
   final void Function(int) onChanged;
   final List<IconData>? icons;
+  final List<int>? counts;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(20), border: Border.all(color: C.line)),
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
       child: Row(
         children: <Widget>[
           for (var i = 0; i < labels.length; i++)
@@ -337,23 +337,27 @@ class SegTabs extends StatelessWidget {
                 onTap: () {
                   if (i != index) onChanged(i);
                 },
-                scale: 0.97,
+                scale: 0.98,
                 child: AnimatedContainer(
                   duration: _dur(context, 220),
                   curve: Curves.easeOut,
                   constraints: const BoxConstraints(minHeight: 44),
                   alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(
-                    color: i == index ? C.violet.withValues(alpha: 0.24) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: i == index ? C.violetL : Colors.transparent),
-                  ),
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: i == index ? C.violetL : Colors.transparent, width: 2))),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      if (icons != null && i < icons!.length) ...<Widget>[Icon(icons![i], size: 16, color: i == index ? C.glow : C.dim), const SizedBox(width: 5)],
+                      if (icons != null && i < icons!.length) ...<Widget>[Icon(icons![i], size: 15, color: i == index ? C.violetL : C.dim), const SizedBox(width: 5)],
                       Flexible(child: Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(12.5, w: i == index ? FontWeight.w700 : FontWeight.w500, c: i == index ? C.text : C.dim))),
+                      if (counts != null && i < counts!.length && counts![i] > 0) ...<Widget>[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          decoration: BoxDecoration(color: i == index ? C.violet.withValues(alpha: 0.2) : C.surface3, borderRadius: BorderRadius.circular(8)),
+                          child: Text('${counts![i]}', style: tx(10.5, w: FontWeight.w700, c: i == index ? C.violetL : C.dim)),
+                        ),
+                      ],
                     ],
                   ),
                 ),
